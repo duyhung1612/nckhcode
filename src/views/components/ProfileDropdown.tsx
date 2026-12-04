@@ -4,7 +4,8 @@
 // Solid surface, staggered entrance, floating highlight pill & spring caret
 // Cải tiến hiển thị: Mỗi mục đúng 2 dòng chuẩn, không ngắt quãng giữa chừng
 // ============================================================================
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { StudentProfile } from '../../models/types';
 import { Sparkles } from 'lucide-react';
 import './Navbar.css';
@@ -15,6 +16,16 @@ interface ProfileDropdownProps {
   onSelectStudent: (student: StudentProfile) => void;
   variant?: 'navbar' | 'inline';
   currentTab?: string;
+}
+
+interface MenuPosition {
+  left: number;
+  width: number;
+  maxHeight: number;
+  placement: 'bottom' | 'top';
+  top?: number;
+  bottom?: number;
+  transformOrigin: string;
 }
 
 // Map màu gradient và ký tự đại diện cho hồ sơ thực nghiệm NCKH
@@ -35,6 +46,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerBtnRef = useRef<HTMLButtonElement>(null);
   const triggerAvatarRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -45,26 +57,130 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
     opacity: 0
   });
 
-  // Tự động đóng khi cuộn trang bất kỳ của window
-  useEffect(() => {
-    const handleScroll = () => {
-      if (isOpen) {
-        setIsOpen(false);
+  // Viewport-aware fixed position cho portal menu (tránh bị che bởi stacking context của card)
+  const [menuPos, setMenuPos] = useState<MenuPosition>({
+    left: 12,
+    width: 360,
+    maxHeight: 360,
+    placement: 'bottom',
+    top: 0,
+    transformOrigin: 'top right'
+  });
+
+  const updateMenuPosition = useCallback(() => {
+    const trigger = triggerBtnRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const edgePadding = 12;
+    const gap = 8;
+
+    // Đóng menu nếu nút trigger của inline dropdown đã cuộn ra ngoài vùng nhìn thấy
+    if (variant === 'inline' && (rect.bottom < 0 || rect.top > vh)) {
+      setIsOpen(false);
+      return;
+    }
+
+    const targetWidth = Math.min(360, Math.max(240, vw - edgePadding * 2));
+
+    // Căn lề hợp lý với nút trigger và chống tràn trái/phải viewport
+    let preferredLeft: number;
+    let alignHorizontal: 'left' | 'right';
+    if (variant === 'navbar') {
+      preferredLeft = rect.right - targetWidth;
+      alignHorizontal = 'right';
+    } else {
+      // Inline: ưu tiên căn trái theo nút trigger nếu đủ chỗ bên phải, ngược lại căn phải
+      if (rect.left + targetWidth <= vw - edgePadding) {
+        preferredLeft = rect.left;
+        alignHorizontal = 'left';
+      } else {
+        preferredLeft = rect.right - targetWidth;
+        alignHorizontal = 'right';
       }
+    }
+
+    const clampedLeft = Math.max(
+      edgePadding,
+      Math.min(preferredLeft, vw - targetWidth - edgePadding)
+    );
+
+    const spaceBelow = Math.max(0, vh - rect.bottom - gap - edgePadding);
+    const spaceAbove = Math.max(0, rect.top - gap - edgePadding);
+    const estimatedHeight = menuRef.current?.scrollHeight
+      ? Math.min(menuRef.current.scrollHeight, 420)
+      : Math.min(420, 48 + (students?.length || 3) * 62);
+
+    // Tự động mở lên trên nếu không đủ chỗ bên dưới và phía trên rộng hơn
+    const shouldFlipTop = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    if (shouldFlipTop) {
+      setMenuPos({
+        left: clampedLeft,
+        width: targetWidth,
+        maxHeight: Math.min(420, Math.max(160, spaceAbove)),
+        placement: 'top',
+        bottom: Math.max(edgePadding, vh - rect.top + gap),
+        transformOrigin: `bottom ${alignHorizontal}`
+      });
+    } else {
+      setMenuPos({
+        left: clampedLeft,
+        width: targetWidth,
+        maxHeight: Math.min(420, Math.max(160, spaceBelow)),
+        placement: 'bottom',
+        top: Math.max(edgePadding, rect.bottom + gap),
+        transformOrigin: `top ${alignHorizontal}`
+      });
+    }
+  }, [students?.length, variant]);
+
+  // Tính toán lại vị trí trước khi paint khi mở dropdown hoặc đổi danh sách hồ sơ
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updateMenuPosition();
+  }, [isOpen, students?.length, updateMenuPosition]);
+
+  // Xử lý cuộn trang và resize khi dropdown đang mở
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleViewportChange = () => {
+      if (variant === 'navbar') {
+        // Navbar tự ẩn khi cuộn trang nên đóng dropdown navbar cho gọn
+        setIsOpen(false);
+        return;
+      }
+      // Inline dropdown cập nhật bám theo nút trigger mượt mà khi cuộn trang
+      updateMenuPosition();
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [isOpen]);
+
+    const handleResize = () => {
+      updateMenuPosition();
+    };
+
+    window.addEventListener('scroll', handleViewportChange, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleViewportChange);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isOpen, variant, updateMenuPosition]);
 
   // Tự động đóng khi currentTab thay đổi từ nơi khác
   useEffect(() => {
     setIsOpen(false);
   }, [currentTab]);
 
-  // Click outside và phím Escape
+  // Click outside (kiểm tra cả trigger container lẫn portal menu) và phím Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const inTrigger = containerRef.current?.contains(target);
+      const inMenu = menuRef.current?.contains(target);
+      if (!inTrigger && !inMenu) {
         setIsOpen(false);
       }
     };
@@ -180,12 +296,22 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
         </svg>
       </button>
 
-      {/* Menu xổ xuống nền đặc theo mẫu LucianLabs #037 */}
-      {isOpen && (
+      {/* Menu xổ xuống render qua React Portal vào document.body để không bị che bởi stacking context của card/chart */}
+      {isOpen && typeof document !== 'undefined' && createPortal(
         <div 
-          className="u037-menu" 
+          ref={menuRef}
+          className={`u037-menu u037-menu-portal placement-${menuPos.placement}`}
           role="menu"
           aria-label="Danh sách hồ sơ thực nghiệm sinh viên NCKH"
+          style={{
+            position: 'fixed',
+            left: `${menuPos.left}px`,
+            width: `${menuPos.width}px`,
+            maxHeight: `${menuPos.maxHeight}px`,
+            top: menuPos.placement === 'bottom' ? `${menuPos.top}px` : 'auto',
+            bottom: menuPos.placement === 'top' ? `${menuPos.bottom}px` : 'auto',
+            transformOrigin: menuPos.transformOrigin
+          }}
         >
           <div className="u037-sec">
             <Sparkles size={11} className="u037-sec-icon" aria-hidden="true" />
@@ -290,7 +416,8 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
               );
             })}
           </ul>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -17,14 +17,13 @@ import { ProfileDropdown } from './ProfileDropdown';
 import { ExpandingSearch } from './ExpandingSearch';
 import { ThemeToggle } from './ThemeToggle';
 import './Navbar.css';
-import { 
-  ClipboardCheck, 
-  LineChart, 
-  Database, 
-  Sliders, 
+import {
+  ClipboardCheck,
+  LineChart,
+  Database,
+  Sliders,
   Users,
-  ChevronDown, 
-  Sparkles,
+  ChevronDown,
   Check
 } from 'lucide-react';
 
@@ -171,7 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       // 6. Cuộn xuống tích lũy > 8px -> ẩn header
       if (scrollAccumulator.current > 8) {
         setIsHeaderHidden(true);
-      } 
+      }
       // Cuộn lên tích lũy < -6px -> hiện header ở dạng gọn 46px
       else if (scrollAccumulator.current < -6) {
         setIsHeaderHidden(false);
@@ -304,7 +303,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isResearchTabActive = RESEARCH_TABS.some(tab => tab.id === currentTab);
 
   return (
-    <header 
+    <header
       className={`app-header ${isHeaderHidden ? 'header-hidden' : ''} ${isCompact ? 'is-compact' : ''} ${scrollProgress > 1 ? 'has-scrolled' : ''} ${isSearchOpen ? 'is-search-open' : ''}`}
     >
       {/* ===================================================================
@@ -314,9 +313,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="header-top-row">
         {/* 1. Brand Section: Logo FBU 44x44 tròn + Eyebrow đầy đủ + Tiêu đề 1 dòng */}
         <div className="header-brand-section">
-          <img 
-            src={import.meta.env.BASE_URL + 'fbu-logo.jpg'} 
-            alt="Logo FBU" 
+          <img
+            src={import.meta.env.BASE_URL + 'fbu-logo.jpg'}
+            alt="Logo FBU"
             className="brand-logo-img"
             width={44}
             height={44}
@@ -324,7 +323,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="brand-text">
             {/* Dòng eyebrow đầy đủ tên trường, không viết tắt "ĐH", ẩn khi compact/mobile */}
             <div className="university-badge">
-              <Sparkles size={11} className="badge-sparkle-icon" />
+
               <span>TRƯỜNG ĐẠI HỌC TÀI CHÍNH – NGÂN HÀNG HÀ NỘI (FBU)</span>
             </div>
             {/* Tiêu đề đề tài NCKH, vừa 1 dòng trên desktop */}
@@ -367,8 +366,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           />
 
           {/* 5. Nút Mega-Menu Nghiên cứu & Giảng viên #354 (đưa lên hàng 1) */}
-          <div 
-            className="research-mega-container" 
+          <div
+            className="research-mega-container"
             ref={megaContainerRef}
             onPointerEnter={handleMegaPointerEnter}
             onPointerLeave={handleMegaPointerLeave}
@@ -385,16 +384,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Ô vuông gradient tím 30x30 theo chuẩn LucianLabs #354 */}
               <span className="u354-trigger-tile" aria-hidden="true" />
               <span>Nghiên cứu &amp; Giảng viên</span>
-              <ChevronDown 
-                size={13} 
-                className={`research-chevron-icon ${isMegaOpen ? 'rotate-180' : ''}`} 
+              <ChevronDown
+                size={13}
+                className={`research-chevron-icon ${isMegaOpen ? 'rotate-180' : ''}`}
               />
             </button>
 
             {/* Morphing Mega Menu Panel #354 với nền đặc var(--ux-surface) */}
             {isMegaOpen && (
-              <div 
-                className="u354-pn" 
+              <div
+                className="u354-pn"
                 role="menu"
                 aria-label="Danh mục chức năng nghiên cứu và giảng viên"
               >
@@ -445,14 +444,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           6 pill chia đều chiều rộng (flex 1), chữ căn giữa, cuộn ngang ở màn hẹp
           =================================================================== */}
       <div className="navbar-bottom-row">
-        <nav 
+        <nav
           ref={tabsContainerRef}
-          className="u039-tabs" 
-          role="tablist" 
+          className="u039-tabs"
+          role="tablist"
           aria-label="Hành trình đánh giá và học bổ sung của sinh viên"
         >
           {/* Sliding pill indicator chuyển động spring */}
-          <span 
+          <span
             className="u039-pill"
             style={{
               transform: `translateX(${pillStyle.x}px)`,
@@ -498,10 +497,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Thanh tiến trình cuộn mỏng 2px màu accent theo LucianLabs #212 */}
-      <span 
-        className="u212-pg" 
-        style={{ width: `${scrollProgress}%` }} 
-        aria-hidden="true" 
+      <span
+        className="u212-pg"
+        style={{ width: `${scrollProgress}%` }}
+        aria-hidden="true"
       />
     </header>
   );

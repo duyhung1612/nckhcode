@@ -30,12 +30,13 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   student,
   onExamCompleted
 }) => {
-  const [examSet, setExamSet] = useState<'A' | 'B'>('A');
+  const [examSet, setExamSet] = useState<'A' | 'B' | string>('A');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<ExamAnswer[]>([]);
   const [timeLeft, setTimeLeft] = useState(45 * 60); // 45 phút
   const questionCardRef = useRef<HTMLDivElement | null>(null);
+  const customExams = StorageModel.getCustomExams();
 
   // Tải danh sách câu hỏi và reset trạng thái bài thi khi đổi sinh viên hoặc đổi đề
   useEffect(() => {
@@ -135,7 +136,11 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
       <div className="assessment-header-card spatial-card">
         <div className="exam-info">
           <div className="badge-pill exam-badge">
-            <Layers size={13} /> Bộ đề: Đề {examSet} ({questions.length} câu)
+            <Layers size={13} /> Bộ đề:{' '}
+            {examSet === 'A' || examSet === 'B'
+              ? `Đề ${examSet}`
+              : (customExams.find(e => e.id === examSet)?.name || examSet)}{' '}
+            ({questions.length} câu)
           </div>
           <div className="exam-selection-group">
             <label>Đổi đề:</label>
@@ -151,6 +156,15 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             >
               Đề B (Hậu kiểm sinh đôi)
             </button>
+            {customExams.map(ex => (
+              <button
+                key={ex.id}
+                className={`pill-btn ${examSet === ex.id ? 'active' : ''}`}
+                onClick={() => setExamSet(ex.id)}
+              >
+                {ex.name}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -272,7 +286,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
 
         {/* Question Matrix Navigator */}
         <div className="question-matrix-sidebar spatial-card">
-          <h3 className="matrix-title">Ma trận 60 câu hỏi</h3>
+          <h3 className="matrix-title">Ma trận {questions.length} câu hỏi</h3>
           <p className="matrix-sub">Nhấp vào ô số để chuyển nhanh tới câu hỏi</p>
 
           <div className="matrix-grid">
