@@ -2,23 +2,35 @@
 // VIEW: QUESTION BANK VIEW (NGÂN HÀNG 120 CÂU HỎI TRẮC NGHIỆM ĐỀ A & B NÂNG CẤP)
 // Tích hợp: Tra cứu, Bộ lọc Bloom/Độ khó & Trình So sánh Cặp Câu Sinh đôi (A ↔ B)
 // ============================================================================
-import React, { useState } from 'react';
-import { ALL_QUESTIONS } from '../../models/seedQuestions';
+import React, { useState, useMemo } from 'react';
+import { StorageModel } from '../../models/storage';
 import { SEED_SKILL_GROUPS } from '../../models/seedSkills';
 import { Question } from '../../models/types';
-import { CheckCircle2, ArrowRightLeft, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, ArrowRightLeft, X, Upload } from 'lucide-react';
+import { ExamImportModal } from './ExamImportModal';
 
 export const QuestionBankView: React.FC = () => {
-  const [selectedExam, setSelectedExam] = useState<'ALL' | 'A' | 'B'>('ALL');
+  const [selectedExam, setSelectedExam] = useState<string>('ALL');
   const [selectedGroup, setSelectedGroup] = useState<string>('ALL');
   const [selectedBloom, setSelectedBloom] = useState<string>('ALL');
   const [selectedDiff, setSelectedDiff] = useState<string>('ALL');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
+  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+  const [allQuestions, setAllQuestions] = useState<Question[]>(() => StorageModel.getAllQuestions());
+  const [customExams, setCustomExams] = useState(() => StorageModel.getCustomExams());
   
   // State so sánh cặp câu sinh đôi
   const [twinComparePair, setTwinComparePair] = useState<{ qA: Question; qB: Question } | null>(null);
 
-  const filteredQuestions = ALL_QUESTIONS.filter(q => {
+  const refreshBankData = () => {
+    setAllQuestions(StorageModel.getAllQuestions());
+    setCustomExams(StorageModel.getCustomExams());
+  };
+
+  const countExamA = useMemo(() => allQuestions.filter(q => q.examSet === 'A').length, [allQuestions]);
+  const countExamB = useMemo(() => allQuestions.filter(q => q.examSet === 'B').length, [allQuestions]);
+
+  const filteredQuestions = allQuestions.filter(q => {
     if (selectedExam !== 'ALL' && q.examSet !== selectedExam) return false;
     if (selectedGroup !== 'ALL' && q.skillGroupId !== selectedGroup) return false;
     if (selectedBloom !== 'ALL' && q.bloomLevel !== selectedBloom) return false;
@@ -40,10 +52,10 @@ export const QuestionBankView: React.FC = () => {
 
     if (q.examSet === 'A') {
       qA = q;
-      qB = ALL_QUESTIONS.find(item => item.examSet === 'B' && item.twinQuestionId === q.id);
+      qB = allQuestions.find(item => item.examSet === 'B' && item.twinQuestionId === q.id);
     } else {
       qB = q;
-      qA = ALL_QUESTIONS.find(item => item.id === q.twinQuestionId);
+      qA = allQuestions.find(item => item.id === q.twinQuestionId);
     }
 
     if (qA && qB) {
@@ -59,20 +71,43 @@ export const QuestionBankView: React.FC = () => {
       <div className="admin-header-card spatial-card">
         <div>
           <div className="badge-pill admin-badge">CƠ SỞ DỮ LIỆU CÔNG CỤ ĐO (MA TRẬN BẢNG 4)</div>
-          <h2>Ngân hàng 120 Câu hỏi Trắc nghiệm Đề A & Đề B</h2>
+          <h2>Ngân hàng Câu hỏi Trắc nghiệm Đề A &amp; Đề B</h2>
           <p className="admin-desc">
-            Hai đề A và B là dạng song song sinh đôi (Twin Sets). Mỗi câu ở đề B có cùng kỹ năng con, độ khó và mức Bloom với câu ở đề A.
+            Hai đề A và B là dạng song song sinh đôi (Twin Sets). Mỗi câu ở đề B có cùng kỹ năng con, độ khó và mức Bloom với câu ở đề A. Hỗ trợ import thêm bộ đề từ Word/Excel.
           </p>
         </div>
 
-        {/* Matrix Summary Stats */}
-        <div className="matrix-stat-pills">
-          <div className="stat-pill">Tổng số: <strong>{ALL_QUESTIONS.length} câu</strong></div>
-          <div className="stat-pill">Đề A: <strong>60 câu</strong></div>
-          <div className="stat-pill">Đề B: <strong>60 câu</strong></div>
-          <div className="stat-pill">Nhóm kỹ năng: <strong>6 nhóm (10 câu/nhóm)</strong></div>
+        {/* Matrix Summary Stats & Import Action */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px' }}>
+          <button
+            type="button"
+            className="primary-action-btn"
+            onClick={() => setIsImportModalOpen(true)}
+          >
+            <Upload size={15} /> Import Đề Thi (Word/Excel)
+          </button>
+
+          <div className="matrix-stat-pills">
+            <div className="stat-pill">Tổng số: <strong>{allQuestions.length} câu</strong></div>
+            <div className="stat-pill">Đề A: <strong>{countExamA} câu</strong></div>
+            <div className="stat-pill">Đề B: <strong>{countExamB} câu</strong></div>
+            {customExams.length > 0 && (
+              <div className="stat-pill">Đề Import: <strong>{customExams.length} đề</strong></div>
+            )}
+            <div className="stat-pill">Nhóm kỹ năng: <strong>6 nhóm</strong></div>
+          </div>
         </div>
       </div>
+
+      {/* Modal Import Đề Thi (Word / Excel) */}
+      <ExamImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImportSaved={(destinationExamId) => {
+          refreshBankData();
+          setSelectedExam(destinationExamId);
+        }}
+      />
 
       {/* Twin Question Comparison Modal */}
       {twinComparePair && (
@@ -163,10 +198,15 @@ export const QuestionBankView: React.FC = () => {
       <div className="filter-toolbar-card spatial-card">
         <div className="filter-item">
           <label>Bộ đề:</label>
-          <select value={selectedExam} onChange={e => setSelectedExam(e.target.value as any)}>
-            <option value="ALL">Tất cả (Đề A & B)</option>
-            <option value="A">Đề A (Tiền kiểm - 60 câu)</option>
-            <option value="B">Đề B (Hậu kiểm sinh đôi - 60 câu)</option>
+          <select value={selectedExam} onChange={e => setSelectedExam(e.target.value)}>
+            <option value="ALL">Tất cả (Đề A, B &amp; Đề Import)</option>
+            <option value="A">Đề A (Tiền kiểm - {countExamA} câu)</option>
+            <option value="B">Đề B (Hậu kiểm sinh đôi - {countExamB} câu)</option>
+            {customExams.map(ex => (
+              <option key={ex.id} value={ex.id}>
+                {ex.name} ({allQuestions.filter(q => q.examSet === ex.id).length} câu)
+              </option>
+            ))}
           </select>
         </div>
 
@@ -223,7 +263,11 @@ export const QuestionBankView: React.FC = () => {
             <div key={q.id} className="question-admin-card spatial-card">
               <div className="card-top-meta">
                 <div className="id-group">
-                  <span className="exam-tag">Đề {q.examSet}</span>
+                  <span className="exam-tag">
+                    {q.examSet === 'A' || q.examSet === 'B'
+                      ? `Đề ${q.examSet}`
+                      : (q.sourceImportExamName || 'Đề Import')}
+                  </span>
                   <span className="qid-tag">{q.id}</span>
                   <span className="group-tag">{q.skillGroupId}</span>
                 </div>
@@ -255,14 +299,20 @@ export const QuestionBankView: React.FC = () => {
 
               <div className="card-footer-explanation" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '11px', color: '#94a3b8' }}>{q.explanation}</span>
-                <button
-                  className="pill-btn"
-                  onClick={() => handleOpenTwinCompare(q)}
-                  title="Mở bảng đối chiếu câu sinh đôi ở đề còn lại"
-                  style={{ flexShrink: 0, marginLeft: '10px' }}
-                >
-                  <ArrowRightLeft size={12} /> Cặp sinh đôi
-                </button>
+                {q.examSet === 'A' || q.examSet === 'B' || q.twinQuestionId ? (
+                  <button
+                    className="pill-btn"
+                    onClick={() => handleOpenTwinCompare(q)}
+                    title="Mở bảng đối chiếu câu sinh đôi ở đề còn lại"
+                    style={{ flexShrink: 0, marginLeft: '10px' }}
+                  >
+                    <ArrowRightLeft size={12} /> Cặp sinh đôi
+                  </button>
+                ) : (
+                  <span className="pill-btn" style={{ flexShrink: 0, marginLeft: '10px', cursor: 'default', opacity: 0.85 }}>
+                    Đã nhập hệ thống
+                  </span>
+                )}
               </div>
             </div>
           ))}

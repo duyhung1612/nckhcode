@@ -1,15 +1,27 @@
 // ============================================================================
 // MODEL LAYER: STORAGE & REPOSITORY (LOCALSTORAGE PERSISTENCE)
 // ============================================================================
-import { StudentProfile, DiagnosticReport, PracticalSubmission, SkillGroup } from './types';
+import { StudentProfile, SkillGroup, Question, CustomExamSet } from './types';
+import {
+  BulkImportOutcome,
+  DestinationExamMode,
+  NormalizedImportedQuestion
+} from './examImportTypes';
 import { getInitialMockProfiles } from './mockProfiles';
 import { SEED_SKILL_GROUPS } from './seedSkills';
+import { ALL_QUESTIONS } from './seedQuestions';
+import {
+  canSaveNormalizedQuestion,
+  mapImportedToSystemQuestions
+} from '../services/import/questionNormalizer';
 
 const KEYS = {
   STUDENTS: 'fbu_nckh_students_v1',
   CURRENT_STUDENT_ID: 'fbu_nckh_current_student_id_v1',
   SYSTEM_THRESHOLD: 'fbu_nckh_system_threshold_v1', // R(s) mặc định 70
   SKILL_GROUPS: 'fbu_nckh_skill_groups_v1',
+  CUSTOM_QUESTIONS: 'fbu_nckh_custom_questions_v1',
+  CUSTOM_EXAMS: 'fbu_nckh_custom_exams_v1'
 };
 
 export class StorageModel {
@@ -146,6 +158,217 @@ export class StorageModel {
 
   static saveSkillGroups(groups: SkillGroup[]): void {
     localStorage.setItem(KEYS.SKILL_GROUPS, JSON.stringify(groups));
+  }
+
+  // ============================================================================
+  // QUẢN LÝ NGÂN HÀNG CÂU HỎI & ĐỀ THI IMPORT (WORD / EXCEL)
+  // ============================================================================
+
+  static getCustomQuestions(): Question[] {
+    const raw = localStorage.getItem(KEYS.CUSTOM_QUESTIONS);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  static getCustomExams(): CustomExamSet[] {
+    const raw = localStorage.getItem(KEYS.CUSTOM_EXAMS);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  static getAllQuestions(): Question[] {
+    const custom = this.getCustomQuestions();
+    if (custom.length === 0) return ALL_QUESTIONS;
+    return [...ALL_QUESTIONS, ...custom];
+  }
+
+  static getQuestionsByExam(examSet: string): Question[] {
+    return this.getAllQuestions().filter(q => q.examSet === examSet);
+  }
+
+  /**
+   * Lưu hàng loạt câu hỏi import với cơ chế kiểm tra toàn vẹn & rollback an toàn nếu ghi thất bại
+   */
+  static bulkImportQuestionsAtomic(
+    selectedQuestions: NormalizedImportedQuestion[],
+    options: {
+      destinationMode: DestinationExamMode;
+      customExamName?: string;
+      sourceFileName: string;
+      simulateFailure?: boolean;
+    }
+  ): BulkImportOutcome {
+    const failedRecords: BulkImportOutcome['result']['failedRecords'] = [];
+
+    if (!selectedQuestions || selectedQuestions.length === 0) {
+      return {
+        savedQuestions: [],
+        result: {
+          success: false,
+          savedCount: 0,
+          failedCount: 0,
+          destinationExamId: options.destinationMode,
+          destinationExamLabel: '',
+          failedRecords: [],
+          errorMessage: 'Không có câu hỏi nào được chọn để lưu vào hệ thống.'
+        }
+      };
+    }
+
+    const validGroupIds = new Set(SEED_SKILL_GROUPS.map(g => g.id));
+    const destinationId =
+      options.destinationMode === 'NEW'
+        ? `IMP_${Date.now().toString(36).toUpperCase()}`
+        : options.destinationMode;
+
+    const destinationLabel =
+      options.destinationMode === 'NEW'
+        ? (options.customExamName?.trim() || `Đề Import (${options.sourceFileName})`)
+        : `Đề ${options.destinationMode}`;
+
+    // 1. Kiểm tra toàn vẹn toàn bộ câu hỏi được chọn trước khi ghi (không lưu từng phần)
+    const existingInTarget = this.getQuestionsByExam(destinationId);
+    const existingTextSet = new Set(
+      existingInTarget.map(q => q.content.toLowerCase().replace(/\s+/g, ' ').trim())
+    );
+    const seenBatchSet = new Set<string>();
+
+    selectedQuestions.forEach((item, idx) => {
+      const check = canSaveNormalizedQuestion(item);
+      if (!check.ok) {
+        failedRecords.push({
+          tempId: item.tempId,
+          order: item.sourceOrder || idx + 1,
+          questionPreview: (item.questionText || '').slice(0, 80) || '(Chưa có nội dung)',
+          reason: check.reason || 'Dữ liệu câu hỏi không hợp lệ.'
+        });
+        return;
+      }
+
+      if (!validGroupIds.has(item.skillGroupId)) {
+        failedRecords.push({
+          tempId: item.tempId,
+          order: item.sourceOrder || idx + 1,
+          questionPreview: item.questionText.slice(0, 80),
+          reason: `Nhóm kỹ năng "${item.skillGroupId}" không tồn tại trong hệ thống.`
+        });
+        return;
+      }
+
+      const normText = item.questionText.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (existingTextSet.has(normText) || seenBatchSet.has(normText)) {
+        failedRecords.push({
+          tempId: item.tempId,
+          order: item.sourceOrder || idx + 1,
+          questionPreview: item.questionText.slice(0, 80),
+          reason: `Phát hiện câu hỏi bị trùng trong ${destinationLabel}.`
+        });
+        return;
+      }
+      seenBatchSet.add(normText);
+    });
+
+    if (failedRecords.length > 0) {
+      return {
+        savedQuestions: [],
+        result: {
+          success: false,
+          savedCount: 0,
+          failedCount: failedRecords.length,
+          destinationExamId: destinationId,
+          destinationExamLabel: destinationLabel,
+          failedRecords,
+          errorMessage: `Có ${failedRecords.length} câu hỏi không hợp lệ hoặc bị trùng. Giao dịch đã được hủy để tránh lưu dữ liệu thiếu toàn vẹn.`
+        }
+      };
+    }
+
+    // 2. Chuyển đổi sang Question hợp chuẩn
+    const mappedQuestions = mapImportedToSystemQuestions(
+      selectedQuestions,
+      destinationId,
+      options.destinationMode === 'NEW' ? destinationLabel : undefined
+    );
+
+    // 3. Sao lưu snapshot trước khi commit xuống localStorage
+    const snapshotQuestions = localStorage.getItem(KEYS.CUSTOM_QUESTIONS);
+    const snapshotExams = localStorage.getItem(KEYS.CUSTOM_EXAMS);
+
+    try {
+      const prevQuestions = this.getCustomQuestions();
+      const nextQuestions = [...prevQuestions, ...mappedQuestions];
+      localStorage.setItem(KEYS.CUSTOM_QUESTIONS, JSON.stringify(nextQuestions));
+
+      if (options.simulateFailure) {
+        throw new Error('Simulated storage write failure');
+      }
+
+      if (options.destinationMode === 'NEW') {
+        const prevExams = this.getCustomExams();
+        const newExam: CustomExamSet = {
+          id: destinationId,
+          name: destinationLabel,
+          createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          sourceFileName: options.sourceFileName,
+          questionCount: mappedQuestions.length
+        };
+        localStorage.setItem(KEYS.CUSTOM_EXAMS, JSON.stringify([...prevExams, newExam]));
+      }
+
+      return {
+        savedQuestions: mappedQuestions,
+        result: {
+          success: true,
+          savedCount: mappedQuestions.length,
+          failedCount: 0,
+          destinationExamId: destinationId,
+          destinationExamLabel: destinationLabel,
+          failedRecords: []
+        }
+      };
+    } catch {
+      // Rollback nguyên trạng snapshot nếu ghi thất bại
+      if (snapshotQuestions === null) {
+        localStorage.removeItem(KEYS.CUSTOM_QUESTIONS);
+      } else {
+        localStorage.setItem(KEYS.CUSTOM_QUESTIONS, snapshotQuestions);
+      }
+
+      if (snapshotExams === null) {
+        localStorage.removeItem(KEYS.CUSTOM_EXAMS);
+      } else {
+        localStorage.setItem(KEYS.CUSTOM_EXAMS, snapshotExams);
+      }
+
+      return {
+        savedQuestions: [],
+        result: {
+          success: false,
+          savedCount: 0,
+          failedCount: selectedQuestions.length,
+          destinationExamId: destinationId,
+          destinationExamLabel: destinationLabel,
+          failedRecords: selectedQuestions.map((q, idx) => ({
+            tempId: q.tempId,
+            order: q.sourceOrder || idx + 1,
+            questionPreview: q.questionText.slice(0, 80),
+            reason: 'Lỗi lưu trữ dữ liệu; đã hoàn tác (rollback) toàn bộ thao tác.'
+          })),
+          rolledBack: true,
+          errorMessage: 'Không thể lưu dữ liệu vào hệ thống. Hệ thống đã tự động hoàn tác để bảo toàn dữ liệu cũ.'
+        }
+      };
+    }
   }
 
   // Reset to default seed

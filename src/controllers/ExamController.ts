@@ -1,18 +1,17 @@
 // ============================================================================
 // CONTROLLER LAYER: EXAM CONTROLLER (ĐIỀU HÀNH KỲ ĐÁNH GIÁ TRẮC NGHIỆM)
 // ============================================================================
-import { Question, ExamAnswer, DiagnosticReport, StudentProfile } from '../models/types';
-import { ALL_QUESTIONS } from '../models/seedQuestions';
+import { Question, ExamAnswer, DiagnosticReport } from '../models/types';
 import { GapDiagnosticController } from './GapDiagnosticController';
 import { RoadmapEngineController } from './RoadmapEngineController';
 import { StorageModel } from '../models/storage';
 
 export class ExamController {
   /**
-   * Lấy danh sách câu hỏi theo bộ đề A hoặc B (60 câu)
+   * Lấy danh sách câu hỏi theo bộ đề A, B hoặc Đề Import (gồm cả câu hỏi mẫu + câu hỏi đã import)
    */
-  static getQuestionsForExam(examSet: 'A' | 'B'): Question[] {
-    return ALL_QUESTIONS.filter(q => q.examSet === examSet);
+  static getQuestionsForExam(examSet: 'A' | 'B' | string): Question[] {
+    return StorageModel.getQuestionsByExam(examSet);
   }
 
   /**
@@ -20,7 +19,7 @@ export class ExamController {
    */
   static submitExam(
     studentId: string,
-    examSet: 'A' | 'B',
+    examSet: 'A' | 'B' | string,
     answers: ExamAnswer[],
     isPostTest: boolean = false
   ): DiagnosticReport {

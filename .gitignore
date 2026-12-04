@@ -12,6 +12,18 @@ dist
 dist-ssr
 *.local
 
+# Environment & sensitive files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Test coverage & local DB
+coverage/
+*.sqlite
+*.db
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

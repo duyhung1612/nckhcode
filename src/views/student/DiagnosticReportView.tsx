@@ -9,7 +9,6 @@ import { SEED_SKILL_GROUPS } from '../../models/seedSkills';
 import { RadarChart } from '../components/RadarChart';
 import { DagGraphViewer } from '../components/DagGraphViewer';
 import { CertificateModal } from '../components/CertificateModal';
-import { ProfileDropdown } from '../components/ProfileDropdown';
 import { 
   AlertTriangle, 
   CheckCircle, 
@@ -41,7 +40,6 @@ export const DiagnosticReportView: React.FC<DiagnosticReportViewProps> = ({
   student,
   onNavigateToRoadmap,
   onRetakeExam,
-  students,
   onStudentChange
 }) => {
   const [showCertificate, setShowCertificate] = useState<boolean>(false);
@@ -106,17 +104,7 @@ export const DiagnosticReportView: React.FC<DiagnosticReportViewProps> = ({
           <div className="hero-badge">
             <Sparkles size={12} /> BÁO CÁO CHẨN ĐOÁN NĂNG LỰC ĐẦU VÀO (PRE-TEST)
           </div>
-          <div className="hero-profile-switch-row" style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', margin: '4px 0 6px' }}>
-            <h2 className="hero-title" style={{ margin: 0 }}>Hồ sơ: {student?.name || 'Hồ sơ Sinh viên'} ({student?.code || 'N/A'})</h2>
-            {students && onStudentChange && student && (
-              <ProfileDropdown
-                currentStudent={student}
-                students={students}
-                onSelectStudent={onStudentChange}
-                variant="inline"
-              />
-            )}
-          </div>
+          <h2 className="hero-title">Hồ sơ: {student?.name || 'Hồ sơ Sinh viên'} ({student?.code || 'N/A'})</h2>
           <p className="hero-desc">
             Vị trí hướng tới: <strong>{student?.targetRole || 'Thực tập sinh Frontend'}</strong> • Thời điểm hoàn thành: <strong>{hasReport ? report.completedAt : 'Chưa thực hiện đánh giá'}</strong>
           </p>

@@ -964,10 +964,38 @@
   animation: u037MenuIn 0.3s cubic-bezier(.34, 1.45, .64, 1);
 }
 
+/* Portal Dropdown render trực tiếp ở document.body, thoát khỏi stacking context của card/chart */
+.u037-menu-portal {
+  position: fixed;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  z-index: 1000;
+}
+
+.u037-menu-portal.placement-top {
+  animation: u037MenuInTop 0.25s cubic-bezier(.34, 1.45, .64, 1);
+}
+
 @keyframes u037MenuIn {
   from {
     opacity: 0;
     transform: translateY(-8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes u037MenuInTop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
   }
   to {
     opacity: 1;
@@ -985,6 +1013,7 @@
   letter-spacing: 0.06em;
   color: var(--ux-ink-3);
   text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .u037-sec-icon {
@@ -999,6 +1028,21 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ux-line) transparent;
+}
+
+.u037-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.u037-list::-webkit-scrollbar-thumb {
+  background: var(--ux-line);
+  border-radius: 999px;
 }
 
 /* Floating highlight bar theo #037 */

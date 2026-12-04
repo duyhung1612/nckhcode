@@ -25,7 +25,7 @@ export interface SkillGroup {
 
 export interface Question {
   id: string;
-  examSet: 'A' | 'B';
+  examSet: 'A' | 'B' | string;
   skillGroupId: string;
   subSkillId: string;
   difficulty: Difficulty;
@@ -39,6 +39,7 @@ export interface Question {
   correctAnswer: 'A' | 'B' | 'C' | 'D';
   explanation: string;
   twinQuestionId?: string; // ID của câu sinh đôi ở đề còn lại
+  sourceImportExamName?: string; // Tên đề thi nguồn nếu được import từ Word/Excel
 }
 
 export interface RubricCriterion {
@@ -124,13 +125,21 @@ export interface RoadmapStep {
 export interface DiagnosticReport {
   studentId: string;
   studentCode: string;
-  examSet: 'A' | 'B';
+  examSet: 'A' | 'B' | string;
   completedAt: string;
   totalScore: number;
   overallRating: 'Chưa đạt yêu cầu' | 'Cần bổ sung một số kỹ năng' | 'Sẵn sàng ứng tuyển thực tập';
   skillScores: SkillScore[];
   roadmap: RoadmapStep[];
   totalRecommendedHours: number;
+}
+
+export interface CustomExamSet {
+  id: string;
+  name: string;
+  createdAt: string;
+  sourceFileName: string;
+  questionCount: number;
 }
 
 export interface StudentProfile {
