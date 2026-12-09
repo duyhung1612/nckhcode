@@ -11,6 +11,7 @@ export interface ExpandingSearchProps {
   onNavigate: (tabId: string) => void;
   onOpenChange?: (isOpen: boolean) => void;
   isCompact?: boolean;
+  isAdmin?: boolean;
 }
 
 interface SearchItem {
@@ -34,6 +35,7 @@ const SEARCH_DATABASE: SearchItem[] = [
   { id: 'tab-blind', title: 'Chấm mù Rubric bài thực hành', category: 'Nghiên cứu & Giảng viên', gradient: 'linear-gradient(140deg,#6366F1,#4338CA)', targetTab: 'blindGrading' },
   { id: 'tab-comp', title: 'Đối chiếu Hồ sơ thực nghiệm A/B', category: 'Nghiên cứu & Giảng viên', gradient: 'linear-gradient(140deg,#14B8A6,#0F766E)', targetTab: 'comparative' },
   { id: 'tab-anal', title: 'Thống kê NCKH & Đo lường tiến bộ', category: 'Nghiên cứu & Giảng viên', gradient: 'linear-gradient(140deg,#F43F5E,#BE123C)', targetTab: 'analytics' },
+  { id: 'tab-time-admin', title: 'Quản lý Thời gian Làm bài (Admin)', category: 'Nghiên cứu & Giảng viên', gradient: 'linear-gradient(140deg,#F59E0B,#B45309)', targetTab: 'timeAnalytics' },
   { id: 'tab-set', title: 'Cấu hình Độ nhạy & Trọng số kỹ năng', category: 'Nghiên cứu & Giảng viên', gradient: 'linear-gradient(140deg,#64748B,#334155)', targetTab: 'settings' },
 
   // Nhóm kỹ năng & Chủ đề câu hỏi
@@ -64,7 +66,8 @@ const RECENT_QUICK_SEARCHES = [
 export const ExpandingSearch: React.FC<ExpandingSearchProps> = ({
   onNavigate,
   onOpenChange,
-  isCompact = false
+  isCompact = false,
+  isAdmin = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -112,17 +115,20 @@ export const ExpandingSearch: React.FC<ExpandingSearchProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  // Lọc tối đa 3 kết quả phù hợp nhất
+  // Lọc tối đa 3 kết quả phù hợp nhất (ẩn hoàn toàn mục Admin khỏi kết quả tìm kiếm của Sinh viên)
   const filteredResults: SearchItem[] = React.useMemo(() => {
+    const visibleDb = isAdmin
+      ? SEARCH_DATABASE
+      : SEARCH_DATABASE.filter(item => item.targetTab !== 'timeAnalytics');
     const q = query.trim().toLowerCase();
     if (!q) {
-      return SEARCH_DATABASE.slice(0, 3);
+      return visibleDb.slice(0, 3);
     }
-    return SEARCH_DATABASE.filter(item => 
+    return visibleDb.filter(item =>
       item.title.toLowerCase().includes(q) ||
       item.category.toLowerCase().includes(q)
     ).slice(0, 3);
-  }, [query]);
+  }, [query, isAdmin]);
 
   // Điều chỉnh activeIndex khi danh sách thay đổi
   useEffect(() => {

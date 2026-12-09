@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node tests/runExamImportTests.mjs",
+    "test": "node tests/runExamImportTests.mjs && node tests/runTimeTrackingTests.mjs",
+    "test:import": "node tests/runExamImportTests.mjs",
+    "test:time": "node tests/runTimeTrackingTests.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

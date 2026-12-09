@@ -5,6 +5,7 @@ import { Question, ExamAnswer, DiagnosticReport } from '../models/types';
 import { GapDiagnosticController } from './GapDiagnosticController';
 import { RoadmapEngineController } from './RoadmapEngineController';
 import { StorageModel } from '../models/storage';
+import { ExamTimeService } from '../services/timeTracking/examTimeService';
 
 export class ExamController {
   /**
@@ -79,5 +80,42 @@ export class ExamController {
     }
 
     return report;
+  }
+
+  /**
+   * Nộp bài có gắn với ExamAttempt (chốt thời gian & chấm điểm đúng 1 lần duy nhất)
+   */
+  static submitTimedAttempt(params: {
+    attemptId: string;
+    studentId: string;
+    examSet: 'A' | 'B' | string;
+    answers: ExamAnswer[];
+    isPostTest?: boolean;
+    isAutoTimeout?: boolean;
+    nowMs?: number;
+  }): { alreadySubmitted: boolean; report?: DiagnosticReport } {
+    const {
+      attemptId,
+      studentId,
+      examSet,
+      answers,
+      isPostTest = false,
+      isAutoTimeout = false,
+      nowMs = Date.now()
+    } = params;
+
+    const finalized = ExamTimeService.finalizeAttempt(attemptId, {
+      nowMs,
+      isAutoTimeout
+    });
+
+    if (finalized.alreadyFinalized) {
+      return { alreadySubmitted: true };
+    }
+
+    const effectiveAnswers = finalized.attempt?.answers || answers;
+    const report = this.submitExam(studentId, examSet, effectiveAnswers, isPostTest);
+    ExamTimeService.attachScoreToFinalizedAttempt(attemptId, report.totalScore);
+    return { alreadySubmitted: false, report };
   }
 }
