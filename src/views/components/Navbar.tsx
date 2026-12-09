@@ -13,6 +13,8 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { StorageModel } from '../../models/storage';
 import { StudentProfile } from '../../models/types';
+import { AuthSession } from '../../models/examTimeTypes';
+import { AccessControlService } from '../../services/auth/accessControlService';
 import { ProfileDropdown } from './ProfileDropdown';
 import { ExpandingSearch } from './ExpandingSearch';
 import { ThemeToggle } from './ThemeToggle';
@@ -24,7 +26,11 @@ import {
   Sliders,
   Users,
   ChevronDown,
-  Check
+  Check,
+  Clock,
+  Lock,
+  LogOut,
+  ShieldCheck
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -33,6 +39,9 @@ interface NavbarProps {
   currentStudent: StudentProfile;
   onStudentChange: (student: StudentProfile) => void;
   students: StudentProfile[];
+  authSession: AuthSession;
+  onRequestAdminLogin: () => void;
+  onSwitchToStudent: () => void;
 }
 
 // 6 bước hành trình chuẩn của sinh viên (LucianLabs #039)
@@ -76,6 +85,14 @@ const RESEARCH_TABS = [
     color: 'linear-gradient(135deg, #F43F5E, #BE123C)'
   },
   {
+    id: 'timeAnalytics',
+    title: 'Quản lý Thời gian Làm bài',
+    desc: 'Phân tích thời gian toàn bài & từng câu (Admin)',
+    icon: Clock,
+    color: 'linear-gradient(135deg, #F59E0B, #B45309)',
+    adminOnly: true
+  },
+  {
     id: 'settings',
     title: 'Độ nhạy & Trọng số',
     desc: 'Cấu hình tham số ngưỡng R(s)',
@@ -89,7 +106,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onTabChange,
   currentStudent,
   onStudentChange,
-  students
+  students,
+  authSession,
+  onRequestAdminLogin,
+  onSwitchToStudent
 }) => {
   // Theme state
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -300,7 +320,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     return false;
   };
 
-  const isResearchTabActive = RESEARCH_TABS.some(tab => tab.id === currentTab);
+  const isAdmin = AccessControlService.isAdmin(authSession);
+  const visibleResearchTabs = RESEARCH_TABS.filter(tab => !tab.adminOnly || isAdmin);
+  const isResearchTabActive = visibleResearchTabs.some(tab => tab.id === currentTab);
 
   return (
     <header
@@ -342,6 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             onOpenChange={setIsSearchOpen}
             isCompact={isCompact}
+            isAdmin={isAdmin}
           />
         </div>
 
@@ -405,7 +428,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
 
                 <div className="u354-list">
-                  {RESEARCH_TABS.map((item, index) => {
+                  {visibleResearchTabs.map((item, index) => {
                     const IconComponent = item.icon;
                     const isItemActive = currentTab === item.id;
 
@@ -432,6 +455,38 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </button>
                     );
                   })}
+                </div>
+
+                <div className="research-dropdown-auth-footer">
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      className="auth-footer-btn is-admin"
+                      onClick={() => {
+                        setIsMegaOpen(false);
+                        onSwitchToStudent();
+                      }}
+                    >
+                      <ShieldCheck size={14} />
+                      <span>Đang bật Quyền Admin</span>
+                      <span className="auth-footer-action">
+                        <LogOut size={12} /> Thoát
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="auth-footer-btn"
+                      onClick={() => {
+                        setIsMegaOpen(false);
+                        onRequestAdminLogin();
+                      }}
+                    >
+                      <Lock size={14} />
+                      <span>Mở khóa Quyền Admin</span>
+                      <span className="auth-footer-action">Quản lý Thời gian</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

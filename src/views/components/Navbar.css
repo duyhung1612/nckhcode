@@ -1317,3 +1317,48 @@
     min-width: 140px;
   }
 }
+
+/* ============================================================================
+   ADMIN AUTH FOOTER TRONG MEGA-MENU NGHIÊN CỨU & GIẢNG VIÊN
+   ============================================================================ */
+.research-dropdown-auth-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ux-line);
+}
+
+.auth-footer-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ux-line);
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.auth-footer-btn:hover {
+  border-color: var(--ux-accent);
+  color: var(--ux-accent);
+}
+
+.auth-footer-btn.is-admin {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #10B981;
+}
+
+.auth-footer-action {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  opacity: 0.85;
+}

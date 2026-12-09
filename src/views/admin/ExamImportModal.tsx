@@ -318,11 +318,11 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Import Đề Thi từ Word hoặc Excel"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
-      <div className="twin-modal-card import-modal-card spatial-card">
+      <div
+        className="twin-modal-card import-modal-card spatial-card"
+        onClick={e => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="import-modal-header">
           <div className="import-header-title-wrap">
@@ -979,29 +979,21 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
           )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="import-modal-footer">
-          <div className="import-footer-status">
-            {questions.length > 0 && !saveResult?.success && (
-              <>
-                <span>
-                  Hợp lệ sẵn sàng lưu: <strong>{selectedValidQuestions.length}</strong> câu
+        {/* Modal Footer (chỉ hiển thị khi có câu hỏi sẵn sàng lưu, không còn nút Đóng trùng lặp) */}
+        {questions.length > 0 && !saveResult?.success && (
+          <div className="import-modal-footer">
+            <div className="import-footer-status">
+              <span>
+                Hợp lệ sẵn sàng lưu: <strong>{selectedValidQuestions.length}</strong> câu
+              </span>
+              {selectedInvalidQuestions.length > 0 && (
+                <span className="footer-error-warn">
+                  • Còn <strong>{selectedInvalidQuestions.length}</strong> câu được chọn chưa hợp lệ (không thể lưu khi còn lỗi)
                 </span>
-                {selectedInvalidQuestions.length > 0 && (
-                  <span className="footer-error-warn">
-                    • Còn <strong>{selectedInvalidQuestions.length}</strong> câu được chọn chưa hợp lệ (không thể lưu khi còn lỗi)
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+              )}
+            </div>
 
-          <div className="import-footer-actions">
-            <button type="button" className="secondary-action-btn" onClick={onClose}>
-              Đóng
-            </button>
-
-            {questions.length > 0 && !saveResult?.success && (
+            <div className="import-footer-actions">
               <button
                 type="button"
                 className="primary-action-btn"
@@ -1015,9 +1007,9 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               >
                 <Save size={15} /> Lưu vào hệ thống ({selectedValidQuestions.length} câu)
               </button>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
