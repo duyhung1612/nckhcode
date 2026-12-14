@@ -98,6 +98,31 @@ export class ExamTimeService {
     this.saveStore(store);
   }
 
+  static removeActiveAttemptsForExam(examId: string): void {
+    const store = this.loadStore();
+    const activeAttemptIds = Object.values(store.attempts)
+      .filter(attempt => attempt.examId === examId && attempt.status === 'in_progress')
+      .map(attempt => attempt.id);
+
+    activeAttemptIds.forEach(attemptId => {
+      delete store.attempts[attemptId];
+      delete store.questionVisits[attemptId];
+      Object.entries(store.questionTimes).forEach(([recordId, record]) => {
+        if (record.examAttemptId === attemptId) {
+          delete store.questionTimes[recordId];
+        }
+      });
+    });
+
+    Object.entries(store.activeExamSetByStudent).forEach(([studentId, activeExamId]) => {
+      if (activeExamId === examId) {
+        store.activeExamSetByStudent[studentId] = 'A';
+      }
+    });
+
+    this.saveStore(store);
+  }
+
   // ==========================================================================
   // 2. TIMESTAMP-BASED REMAINING SECONDS
   // ==========================================================================

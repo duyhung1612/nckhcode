@@ -211,6 +211,7 @@ async function runTests() {
     const { createWordTemplateBlob, createExcelTemplateWorkbook } = templateMod;
     const { StorageModel } = storageMod;
     const { ExamController } = examCtrlMod;
+    const { ExamTimeService } = await vite.ssrLoadModule('/src/services/timeTracking/examTimeService.ts');
 
     let passed = 0;
     const test = async (name, fn) => {
@@ -588,6 +589,38 @@ async function runTests() {
       assert.equal(newExamQs.length, 1);
       assert.equal(newExamQs[0].correctAnswer, 'B');
       assert.equal(StorageModel.getCustomExams().length, 1);
+      assert.equal(StorageModel.getCustomExams()[0].sourceFileName, 'manual.docx');
+      assert.equal(StorageModel.getCustomExams()[0].questionCount, 1);
+
+      const student = StorageModel.getStudents().find(profile => profile.id !== 'STU_001');
+      assert.ok(student);
+      const report = ExamController.submitExam(
+        student.id,
+        outcome.result.destinationExamId,
+        newExamQs.map(question => ({
+          questionId: question.id,
+          selectedOption: question.correctAnswer
+        }))
+      );
+      assert.equal(report.examSet, outcome.result.destinationExamId);
+      assert.equal(report.skillScores.find(score => score.skillGroupId === 'G1').currentScore, 100);
+
+      const activeAttempt = ExamTimeService.startOrResumeAttempt({
+        student,
+        examId: outcome.result.destinationExamId,
+        examName: 'Đề Kiểm Tra Test',
+        questions: newExamQs
+      });
+      assert.throws(() => StorageModel.deleteCustomExam('A'), /Không thể xóa Đề A/);
+      assert.throws(() => StorageModel.deleteCustomExam('B'), /Không thể xóa Đề A/);
+      assert.equal(StorageModel.deleteCustomExam(outcome.result.destinationExamId), 1);
+      assert.equal(StorageModel.getCustomExams().length, 0);
+      assert.equal(StorageModel.getQuestionsByExam(outcome.result.destinationExamId).length, 0);
+      assert.equal(StorageModel.getQuestionsByExam('A').length, 60);
+      assert.equal(StorageModel.getQuestionsByExam('B').length, 60);
+      assert.equal(ExamTimeService.getActiveExamSetForStudent(student.id), 'A');
+      assert.equal(ExamTimeService.loadStore().attempts[activeAttempt.attemptId], undefined);
+      assert.equal(StorageModel.getStudentById(student.id).preTestReport.examSet, outcome.result.destinationExamId);
     });
 
     await test('Integration: Rollback on storage failure prevents partial imports', async () => {

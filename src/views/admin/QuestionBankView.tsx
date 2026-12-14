@@ -4,9 +4,8 @@
 // ============================================================================
 import React, { useState, useMemo } from 'react';
 import { StorageModel } from '../../models/storage';
-import { SEED_SKILL_GROUPS } from '../../models/seedSkills';
 import { Question } from '../../models/types';
-import { CheckCircle2, ArrowRightLeft, X, Upload } from 'lucide-react';
+import { CheckCircle2, ArrowRightLeft, X, Upload, Eye, Trash2 } from 'lucide-react';
 import { ExamImportModal } from './ExamImportModal';
 
 export const QuestionBankView: React.FC = () => {
@@ -16,8 +15,10 @@ export const QuestionBankView: React.FC = () => {
   const [selectedDiff, setSelectedDiff] = useState<string>('ALL');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string>('');
   const [allQuestions, setAllQuestions] = useState<Question[]>(() => StorageModel.getAllQuestions());
   const [customExams, setCustomExams] = useState(() => StorageModel.getCustomExams());
+  const skillGroups = StorageModel.getSkillGroups();
   
   // State so sánh cặp câu sinh đôi
   const [twinComparePair, setTwinComparePair] = useState<{ qA: Question; qB: Question } | null>(null);
@@ -25,6 +26,27 @@ export const QuestionBankView: React.FC = () => {
   const refreshBankData = () => {
     setAllQuestions(StorageModel.getAllQuestions());
     setCustomExams(StorageModel.getCustomExams());
+  };
+
+  const handleDeleteExam = (examId: string, examName: string) => {
+    const questionCount = allQuestions.filter(question => question.examSet === examId).length;
+    if (!window.confirm(
+      `Xóa "${examName}" và ${questionCount} câu hỏi khỏi ngân hàng? Đề A, Đề B và báo cáo đã hoàn tất sẽ được giữ nguyên.`
+    )) {
+      return;
+    }
+
+    setDeleteError('');
+    try {
+      const removedQuestionCount = StorageModel.deleteCustomExam(examId);
+      if (removedQuestionCount === null) {
+        throw new Error('Không tìm thấy câu hỏi của đề hoặc đề đã được xóa.');
+      }
+      refreshBankData();
+      setSelectedExam(current => current === examId ? 'ALL' : current);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Không thể xóa bộ đề import.');
+    }
   };
 
   const countExamA = useMemo(() => allQuestions.filter(q => q.examSet === 'A').length, [allQuestions]);
@@ -91,10 +113,8 @@ export const QuestionBankView: React.FC = () => {
             <div className="stat-pill">Tổng số: <strong>{allQuestions.length} câu</strong></div>
             <div className="stat-pill">Đề A: <strong>{countExamA} câu</strong></div>
             <div className="stat-pill">Đề B: <strong>{countExamB} câu</strong></div>
-            {customExams.length > 0 && (
-              <div className="stat-pill">Đề Import: <strong>{customExams.length} đề</strong></div>
-            )}
-            <div className="stat-pill">Nhóm kỹ năng: <strong>6 nhóm</strong></div>
+            <div className="stat-pill">Đề Import: <strong>{customExams.length} đề</strong></div>
+            <div className="stat-pill">Nhóm kỹ năng: <strong>{skillGroups.length} nhóm</strong></div>
           </div>
         </div>
       </div>
@@ -108,6 +128,58 @@ export const QuestionBankView: React.FC = () => {
           setSelectedExam(destinationExamId);
         }}
       />
+
+      <section className="spatial-card" aria-labelledby="imported-exams-heading" style={{ padding: '18px' }}>
+        <h3 id="imported-exams-heading" style={{ marginBottom: '12px' }}>Quản lý đề đã import</h3>
+        {deleteError && <p className="admin-auth-error" role="alert">{deleteError}</p>}
+        {customExams.length === 0 ? (
+          <p className="admin-desc">Chưa có đề import nào được lưu trên trình duyệt này.</p>
+        ) : (
+          <div style={{ display: 'grid', gap: '10px' }}>
+            {customExams.map(exam => {
+              const questionCount = allQuestions.filter(question => question.examSet === exam.id).length;
+              return (
+                <div
+                  key={exam.id}
+                  className="card-panel"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                    padding: '12px 16px'
+                  }}
+                >
+                  <div>
+                    <strong>{exam.name}</strong>
+                    <div className="admin-desc" style={{ marginTop: '4px' }}>
+                      Mã đề: <code>{exam.id}</code> · {questionCount} câu · Ngày import: {exam.createdAt}
+                    </div>
+                    <div className="admin-desc">Tệp nguồn: {exam.sourceFileName}</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      onClick={() => setSelectedExam(exam.id)}
+                    >
+                      <Eye size={13} /> Xem câu hỏi
+                    </button>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      onClick={() => handleDeleteExam(exam.id, exam.name)}
+                    >
+                      <Trash2 size={13} /> Xóa đề
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Twin Question Comparison Modal */}
       {twinComparePair && (
@@ -213,8 +285,8 @@ export const QuestionBankView: React.FC = () => {
         <div className="filter-item">
           <label>Nhóm kỹ năng:</label>
           <select value={selectedGroup} onChange={e => setSelectedGroup(e.target.value)}>
-            <option value="ALL">Tất cả 6 nhóm kỹ năng</option>
-            {SEED_SKILL_GROUPS.map(g => (
+            <option value="ALL">Tất cả {skillGroups.length} nhóm kỹ năng</option>
+            {skillGroups.map(g => (
               <option key={g.id} value={g.id}>{g.id} - {g.name}</option>
             ))}
           </select>
