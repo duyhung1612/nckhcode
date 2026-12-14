@@ -14,6 +14,10 @@ import {
   canSaveNormalizedQuestion,
   mapImportedToSystemQuestions
 } from '../services/import/questionNormalizer';
+import {
+  EXAM_TIME_STORE_KEY,
+  ExamTimeService
+} from '../services/timeTracking/examTimeService';
 
 const KEYS = {
   STUDENTS: 'fbu_nckh_students_v1',
@@ -194,6 +198,73 @@ export class StorageModel {
 
   static getQuestionsByExam(examSet: string): Question[] {
     return this.getAllQuestions().filter(q => q.examSet === examSet);
+  }
+
+  static deleteCustomExam(examId: string): number | null {
+    if (examId === 'A' || examId === 'B') {
+      throw new Error('Không thể xóa Đề A hoặc Đề B mặc định.');
+    }
+
+    const exams = this.getCustomExams();
+    if (!exams.some(exam => exam.id === examId)) {
+      return null;
+    }
+
+    const snapshotQuestions = localStorage.getItem(KEYS.CUSTOM_QUESTIONS);
+    const snapshotExams = localStorage.getItem(KEYS.CUSTOM_EXAMS);
+    const snapshotExamTime = localStorage.getItem(EXAM_TIME_STORE_KEY);
+    const questions = this.getCustomQuestions();
+    const removedQuestionCount = questions.filter(question => question.examSet === examId).length;
+
+    try {
+      localStorage.setItem(
+        KEYS.CUSTOM_QUESTIONS,
+        JSON.stringify(questions.filter(question => question.examSet !== examId))
+      );
+      localStorage.setItem(
+        KEYS.CUSTOM_EXAMS,
+        JSON.stringify(exams.filter(exam => exam.id !== examId))
+      );
+      ExamTimeService.removeActiveAttemptsForExam(examId);
+      return removedQuestionCount;
+    } catch (error) {
+      const rollbackErrors: string[] = [];
+      try {
+        if (snapshotQuestions === null) {
+          localStorage.removeItem(KEYS.CUSTOM_QUESTIONS);
+        } else {
+          localStorage.setItem(KEYS.CUSTOM_QUESTIONS, snapshotQuestions);
+        }
+      } catch {
+        rollbackErrors.push('không khôi phục được danh sách câu hỏi');
+      }
+
+      try {
+        if (snapshotExams === null) {
+          localStorage.removeItem(KEYS.CUSTOM_EXAMS);
+        } else {
+          localStorage.setItem(KEYS.CUSTOM_EXAMS, snapshotExams);
+        }
+      } catch {
+        rollbackErrors.push('không khôi phục được danh sách bộ đề');
+      }
+
+      try {
+        if (snapshotExamTime === null) {
+          localStorage.removeItem(EXAM_TIME_STORE_KEY);
+        } else {
+          localStorage.setItem(EXAM_TIME_STORE_KEY, snapshotExamTime);
+        }
+      } catch {
+        rollbackErrors.push('không khôi phục được dữ liệu lượt thi');
+      }
+
+      const cause = error instanceof Error ? error.message : 'Lỗi lưu trữ không xác định.';
+      const rollbackStatus = rollbackErrors.length > 0
+        ? ` Rollback thất bại: ${rollbackErrors.join('; ')}.`
+        : ' Dữ liệu cũ đã được khôi phục.';
+      throw new Error(`Không thể xóa bộ đề import: ${cause}.${rollbackStatus}`);
+    }
   }
 
   /**
