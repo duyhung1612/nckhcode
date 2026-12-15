@@ -86,6 +86,9 @@ export async function createWordTemplateBlob(): Promise<Blob> {
     buildWordParagraphXml([
       { text: '3. Có thể thêm dòng "Giải thích: ..." ngay dưới 4 phương án A, B, C, D.' }
     ]),
+    buildWordParagraphXml([
+      { text: '4. Có thể thêm dòng "Mức Bloom: Nhớ | Hiểu | Vận dụng | Phân tích" trong mỗi câu; nếu bỏ trống, câu sẽ được đánh dấu Chưa phân loại để chọn trong Preview.' }
+    ]),
     buildWordParagraphXml([{ text: '' }]),
 
     // Ví dụ 1: Dùng dấu *
@@ -93,6 +96,7 @@ export async function createWordTemplateBlob(): Promise<Blob> {
       { text: 'Câu 1: ', bold: true },
       { text: 'HTML là viết tắt của cụm từ tiếng Anh nào sau đây? (Ví dụ đánh dấu đáp án bằng dấu *)' }
     ]),
+    buildWordParagraphXml([{ text: 'Mức Bloom: Nhớ' }]),
     buildWordParagraphXml([{ text: '*A. Hyper Text Markup Language' }]),
     buildWordParagraphXml([{ text: 'B. High Text Machine Language' }]),
     buildWordParagraphXml([{ text: 'C. Hyper Transfer Markup Language' }]),
@@ -107,6 +111,7 @@ export async function createWordTemplateBlob(): Promise<Blob> {
       { text: 'Câu 2. ', bold: true },
       { text: 'CSS chủ yếu được sử dụng để làm gì trong phát triển Frontend? (Ví dụ đánh dấu đáp án bằng IN ĐẬM)' }
     ]),
+    buildWordParagraphXml([{ text: 'Mức Bloom: Hiểu' }]),
     buildWordParagraphXml([{ text: 'A. Quản lý và truy vấn cơ sở dữ liệu quan hệ' }]),
     buildWordParagraphXml([{ text: 'B. Định dạng giao diện, màu sắc và bố cục trang web', bold: true }]),
     buildWordParagraphXml([{ text: 'C. Thiết lập máy chủ web và cân bằng tải' }]),
@@ -121,6 +126,7 @@ export async function createWordTemplateBlob(): Promise<Blob> {
       { text: 'Câu 3: ', bold: true },
       { text: 'Cơ chế nào trong JavaScript hiện đại giúp xử lý tác vụ bất đồng bộ rõ ràng hơn callback lồng nhau? (Ví dụ đánh dấu bằng GẠCH CHÂN)' }
     ]),
+    buildWordParagraphXml([{ text: 'Mức Bloom: Vận dụng' }]),
     buildWordParagraphXml([{ text: 'A. Chỉ sử dụng vòng lặp for đồng bộ' }]),
     buildWordParagraphXml([{ text: 'B. Dùng lệnh goto để nhảy khối mã' }]),
     buildWordParagraphXml([{ text: 'C. Promise và async/await', underline: true }]),
@@ -225,7 +231,7 @@ export function createExcelTemplateWorkbook(): XLSX.WorkBook {
     ['Đáp án đúng', 'Có', 'Chỉ nhập 1 ký tự: A, B, C hoặc D (chấp nhận tiêu đề: Đáp án đúng, Đáp án, Correct Answer, Answer Key).'],
     ['Giải thích', 'Không', 'Giải thích đáp án hiển thị trong ngân hàng đề (chấp nhận: Giải thích, Explanation).'],
     ['Nhóm kỹ năng', 'Không', 'Mã nhóm G1..G6 trong khung năng lực FBU. Nếu bỏ trống sẽ mặc định G1 và có thể sửa trong màn hình Preview.'],
-    ['Mức Bloom', 'Không', 'Nhớ | Hiểu | Vận dụng | Phân tích (mặc định: Hiểu).'],
+    ['Mức Bloom', 'Không', 'Nhớ | Hiểu | Vận dụng | Phân tích. Nếu thiếu hoặc không hợp lệ, câu được đánh dấu Chưa phân loại để tránh tự gán sai mức.'],
     ['Độ khó', 'Không', 'Dễ | Trung bình | Khó (mặc định: Trung bình).']
   ];
 

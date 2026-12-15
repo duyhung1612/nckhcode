@@ -434,6 +434,8 @@ async function runTests() {
       assert.equal(res.success, true);
       assert.equal(res.questions.length, 3);
       assert.deepEqual(res.questions.map(q => q.correctAnswer), ['A', 'B', 'C']);
+      assert.deepEqual(res.questions.map(q => q.bloomLevel), ['Nhớ', 'Hiểu', 'Vận dụng']);
+      assert.ok(res.questions.every(q => !q.questionText.includes('Mức Bloom:')));
       assert.ok(res.questions.every(q => q.status === 'valid'));
     });
 
@@ -445,6 +447,7 @@ async function runTests() {
       assert.equal(res.success, true);
       assert.equal(res.selectedSheetName, 'CauHoi_Mau');
       assert.equal(res.questions.length, 3);
+      assert.deepEqual(res.questions.map(q => q.bloomLevel), ['Nhớ', 'Hiểu', 'Vận dụng']);
       assert.ok(res.questions.every(q => q.status === 'valid'));
     });
 
@@ -460,6 +463,7 @@ async function runTests() {
       assert.equal(res.success, true);
       assert.equal(res.questions.length, 1);
       assert.equal(res.questions[0].correctAnswer, 'A');
+      assert.equal(res.questions[0].bloomLevel, 'Chưa phân loại');
     });
 
     await test('Excel 3 & 4: Vietnamese & English headers', () => {

@@ -300,6 +300,7 @@ export const QuestionBankView: React.FC = () => {
             <option value="Hiểu">Hiểu (Understand)</option>
             <option value="Vận dụng">Vận dụng (Apply)</option>
             <option value="Phân tích">Phân tích (Analyze)</option>
+            <option value="Chưa phân loại">Chưa phân loại</option>
           </select>
         </div>
 

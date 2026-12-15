@@ -927,6 +927,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                               <option value="Hiểu">Hiểu</option>
                               <option value="Vận dụng">Vận dụng</option>
                               <option value="Phân tích">Phân tích</option>
+                              <option value="Chưa phân loại">Chưa phân loại</option>
                             </select>
                           </div>
 

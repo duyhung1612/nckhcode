@@ -3,7 +3,7 @@
 // Đề tài NCKH: Viện Công nghệ thông tin - Trường ĐH Tài chính - Ngân hàng Hà Nội (FBU)
 // ============================================================================
 
-export type BloomLevel = 'Nhớ' | 'Hiểu' | 'Vận dụng' | 'Phân tích';
+export type BloomLevel = 'Nhớ' | 'Hiểu' | 'Vận dụng' | 'Phân tích' | 'Chưa phân loại';
 export type Difficulty = 'Dễ' | 'Trung bình' | 'Khó';
 
 export interface SubSkill {

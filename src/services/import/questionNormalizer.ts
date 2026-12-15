@@ -261,7 +261,7 @@ export function mapImportedToSystemQuestions(
       skillGroupId: group.id,
       subSkillId: validSub,
       difficulty: item.difficulty || 'Trung bình',
-      bloomLevel: item.bloomLevel || 'Hiểu',
+      bloomLevel: item.bloomLevel || 'Chưa phân loại',
       content: item.questionText.trim(),
       codeSnippet: item.codeSnippet?.trim() || undefined,
       options,

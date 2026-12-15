@@ -135,7 +135,14 @@ function detectColumnsFromHeaderRow(rowValues: string[], hiddenCols: Set<number>
       explanationCol = c;
     } else if (skillGroupCol === -1 && (norm === 'nhom ky nang' || norm === 'ma nhom' || norm === 'skill group')) {
       skillGroupCol = c;
-    } else if (bloomCol === -1 && (norm === 'muc bloom' || norm === 'bloom' || norm === 'bloom level')) {
+    } else if (bloomCol === -1 && (
+      norm === 'muc bloom' ||
+      norm === 'muc do nhan thuc' ||
+      norm === 'cap do bloom' ||
+      norm === 'bloom' ||
+      norm === 'bloom level' ||
+      norm === 'bloom taxonomy'
+    )) {
       bloomCol = c;
     } else if (difficultyCol === -1 && (norm === 'do kho' || norm === 'difficulty')) {
       difficultyCol = c;
@@ -244,7 +251,8 @@ function resolveBloom(raw: string): BloomLevel {
   if (norm.includes('nho') || norm.includes('remember')) return 'Nhớ';
   if (norm.includes('van dung') || norm.includes('apply')) return 'Vận dụng';
   if (norm.includes('phan tich') || norm.includes('analyze')) return 'Phân tích';
-  return 'Hiểu';
+  if (norm.includes('hieu') || norm.includes('understand')) return 'Hiểu';
+  return 'Chưa phân loại';
 }
 
 function resolveDifficulty(raw: string): Difficulty {
@@ -407,7 +415,7 @@ export function parseExcelExamFile(
     const rawAns = mapping.correctAnswerCol >= 0 ? (row[mapping.correctAnswerCol] || '').trim() : '';
     const explanation = mapping.explanationCol >= 0 ? (row[mapping.explanationCol] || '').trim() : '';
     const skillInfo = mapping.skillGroupCol >= 0 ? resolveSkillGroup(row[mapping.skillGroupCol]) : { skillGroupId: 'G1', subSkillId: 'G1.1' };
-    const bloomLevel = mapping.bloomCol >= 0 ? resolveBloom(row[mapping.bloomCol]) : 'Hiểu';
+    const bloomLevel = mapping.bloomCol >= 0 ? resolveBloom(row[mapping.bloomCol]) : 'Chưa phân loại';
     const difficulty = mapping.difficultyCol >= 0 ? resolveDifficulty(row[mapping.difficultyCol]) : 'Trung bình';
 
     // Loại bỏ phương án E/F nếu hoàn toàn trống (không tự ý cắt nếu có nội dung để bắt lỗi >4 phương án)
