@@ -9,6 +9,7 @@ import {
   ImportedOption,
   NormalizedImportedQuestion
 } from '../../models/examImportTypes';
+import { BloomLevel } from '../../models/types';
 import { normalizeAndValidateQuestions } from './questionNormalizer';
 
 interface DocxRunSegment {
@@ -552,6 +553,20 @@ function appendWrappedOptionText(opt: DetectedInlineOption, extraLine: DocxLine)
   opt.isUnderlined = opt.isUnderlined || extraFmt.isUnderlined;
 }
 
+function normalizeBloomValue(value: string): BloomLevel {
+  const norm = value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+  if (norm.includes('nho') || norm.includes('remember')) return 'Nhớ';
+  if (norm.includes('hieu') || norm.includes('understand')) return 'Hiểu';
+  if (norm.includes('van dung') || norm.includes('apply')) return 'Vận dụng';
+  if (norm.includes('phan tich') || norm.includes('analyze')) return 'Phân tích';
+  return 'Chưa phân loại';
+}
+
 interface RawParsedQuestionBlock {
   sourceOrder: number;
   displayNumber?: string;
@@ -621,6 +636,14 @@ function finalizeQuestionFormatting(block: RawParsedQuestionBlock): NormalizedIm
     hasAsterisk: o.hasAsterisk
   }));
 
+  let bloomLevel: BloomLevel = 'Chưa phân loại';
+  const questionLines = block.stemLines.filter(line => {
+    const bloomMatch = line.match(/^\s*(?:mức\s*bloom|bloom(?:\s*level)?)\s*:\s*(.+)$/i);
+    if (!bloomMatch) return true;
+    bloomLevel = normalizeBloomValue(bloomMatch[1]);
+    return false;
+  });
+
   const warnings: string[] = [];
   if (block.missingNumber) {
     warnings.push('Câu hỏi bị thiếu số thứ tự trong file Word (đã tự động khôi phục theo cấu trúc).');
@@ -636,7 +659,7 @@ function finalizeQuestionFormatting(block: RawParsedQuestionBlock): NormalizedIm
     tempId: `doc_${Date.now()}_${block.sourceOrder}`,
     sourceOrder: block.sourceOrder,
     displayNumber: block.displayNumber || String(block.sourceOrder),
-    questionText: block.stemLines.join('\n').trim(),
+    questionText: questionLines.join('\n').trim(),
     options: normalizedOptions,
     correctAnswer: detectedCandidates.length === 1 ? detectedCandidates[0] : '',
     explanation: block.explanationLines.join('\n').trim(),
@@ -648,7 +671,7 @@ function finalizeQuestionFormatting(block: RawParsedQuestionBlock): NormalizedIm
     skillGroupId: 'G1',
     subSkillId: 'G1.1',
     difficulty: 'Trung bình',
-    bloomLevel: 'Hiểu',
+    bloomLevel,
     selected: true
   };
 }
