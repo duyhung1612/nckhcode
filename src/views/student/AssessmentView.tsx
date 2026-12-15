@@ -777,10 +777,10 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
               </td>
               <td className="exam-paper-details">
                 <span>
-                  Hình thức thi: {examMetadata.examType || 'Chưa cấu hình'}
+                  Hình thức kiểm tra: {examMetadata.examType || 'Chưa cấu hình'}
                 </span>
                 <span>
-                  Thời gian hoàn thành bài thi: {examMetadata.durationMinutes} phút
+                  Thời gian làm bài: {examMetadata.durationMinutes} phút
                 </span>
               </td>
             </tr>
