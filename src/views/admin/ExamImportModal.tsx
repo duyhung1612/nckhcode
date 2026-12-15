@@ -29,7 +29,7 @@ import {
   ExamImportSaveResult,
   NormalizedImportedQuestion
 } from '../../models/examImportTypes';
-import { BloomLevel, Difficulty } from '../../models/types';
+import { BloomLevel, Difficulty, ExamHeaderMetadata } from '../../models/types';
 import { SEED_SKILL_GROUPS } from '../../models/seedSkills';
 import { StorageModel } from '../../models/storage';
 import { validateImportFile } from '../../services/import/fileValidation';
@@ -43,6 +43,7 @@ import {
   downloadExcelTemplate,
   downloadWordTemplate
 } from '../../services/import/templateGenerator';
+import { ExamMetadataFields } from './ExamMetadataFields';
 
 interface ExamImportModalProps {
   isOpen: boolean;
@@ -81,6 +82,14 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
 
   const [destinationMode, setDestinationMode] = useState<DestinationExamMode>('NEW');
   const [customExamName, setCustomExamName] = useState<string>('');
+  const [examMetadata, setExamMetadata] = useState<ExamHeaderMetadata>({
+    examTitle: '',
+    examCode: '',
+    departmentName: '',
+    educationLevel: '',
+    examType: '',
+    durationMinutes: 60
+  });
   const [saveResult, setSaveResult] = useState<ExamImportSaveResult | null>(null);
 
   // Đóng modal bằng phím Escape
@@ -139,6 +148,14 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
     setEditingIds({});
     setSaveResult(null);
     setPreviewFilter('all');
+    setExamMetadata({
+      examTitle: '',
+      examCode: '',
+      departmentName: '',
+      educationLevel: '',
+      examType: '',
+      durationMinutes: 60
+    });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -161,7 +178,16 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
     setParseProgress(55);
 
     const baseExamTitle = validation.sanitizedFileName.replace(/\.(docx|xlsx|xls)$/i, '');
-    setCustomExamName(`Đề Import - ${baseExamTitle}`);
+    const suggestedTitle = `Đề Import - ${baseExamTitle}`;
+    setCustomExamName(suggestedTitle);
+    setExamMetadata({
+      examTitle: suggestedTitle,
+      examCode: '',
+      departmentName: '',
+      educationLevel: '',
+      examType: '',
+      durationMinutes: 60
+    });
 
     let result: ExamImportParseResult;
     const existingTexts = getExistingTexts();
@@ -296,14 +322,29 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
       );
       return;
     }
+    if (
+      destinationMode === 'NEW' &&
+      (!examMetadata.examTitle.trim() ||
+        !examMetadata.examCode.trim() ||
+        !examMetadata.departmentName.trim() ||
+        !examMetadata.educationLevel.trim() ||
+        !examMetadata.examType.trim() ||
+        !Number.isInteger(examMetadata.durationMinutes) ||
+        examMetadata.durationMinutes < 1 ||
+        examMetadata.durationMinutes > 600)
+    ) {
+      setUploadError('Vui lòng hoàn tất thông tin đầu đề và thời lượng (1–600 phút) trước khi lưu đề.');
+      return;
+    }
 
     const outcome = StorageModel.bulkImportQuestionsAtomic(selectedQuestions, {
       destinationMode,
       customExamName:
         destinationMode === 'NEW'
-          ? customExamName.trim() || `Đề Import (${parseResult.fileName})`
+          ? examMetadata.examTitle.trim() || customExamName.trim() || `Đề Import (${parseResult.fileName})`
           : undefined,
-      sourceFileName: parseResult.fileName
+      sourceFileName: parseResult.fileName,
+      examMetadata: destinationMode === 'NEW' ? examMetadata : undefined
     });
 
     setSaveResult(outcome.result);
@@ -653,13 +694,20 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                     <option value="B">Thêm vào Đề B (Hậu kiểm)</option>
                   </select>
                   {destinationMode === 'NEW' && (
-                    <input
-                      type="text"
-                      className="dest-exam-name-input"
-                      placeholder="Nhập tên đề thi mới..."
-                      value={customExamName}
-                      onChange={e => setCustomExamName(e.target.value)}
-                    />
+                    <>
+                      <p className="admin-desc">
+                        Hoàn tất thông tin đầu đề để sinh viên có thể chọn đề này. Không có dữ liệu chính thức sẽ không được tự điền.
+                      </p>
+                      <ExamMetadataFields
+                        metadata={examMetadata}
+                        idPrefix="new-import-exam"
+                        onChange={nextMetadata => {
+                          setExamMetadata(nextMetadata);
+                          setCustomExamName(nextMetadata.examTitle);
+                          setUploadError(null);
+                        }}
+                      />
+                    </>
                   )}
                 </div>
               </div>
@@ -998,7 +1046,18 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               <button
                 type="button"
                 className="primary-action-btn"
-                disabled={selectedQuestions.length === 0 || selectedInvalidQuestions.length > 0}
+                disabled={
+                  selectedQuestions.length === 0 ||
+                  selectedInvalidQuestions.length > 0 ||
+                  (destinationMode === 'NEW' &&
+                    (!examMetadata.examTitle.trim() ||
+                      !examMetadata.examCode.trim() ||
+                      !examMetadata.departmentName.trim() ||
+                      !examMetadata.educationLevel.trim() ||
+                      !examMetadata.examType.trim() ||
+                      examMetadata.durationMinutes < 1 ||
+                      examMetadata.durationMinutes > 600))
+                }
                 onClick={handleSaveToSystem}
                 title={
                   selectedInvalidQuestions.length > 0

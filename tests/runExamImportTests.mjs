@@ -595,6 +595,21 @@ async function runTests() {
       assert.equal(StorageModel.getCustomExams().length, 1);
       assert.equal(StorageModel.getCustomExams()[0].sourceFileName, 'manual.docx');
       assert.equal(StorageModel.getCustomExams()[0].questionCount, 1);
+      assert.equal(StorageModel.isExamHeaderMetadataComplete(outcome.result.destinationExamId), false);
+      StorageModel.saveExamHeaderMetadata(outcome.result.destinationExamId, {
+        examTitle: 'Đề Kiểm Tra Test',
+        examCode: 'TEST-01',
+        departmentName: 'Bộ môn kiểm thử',
+        educationLevel: 'Đại học',
+        examType: 'Trắc nghiệm trực tuyến',
+        durationMinutes: 45
+      });
+      assert.equal(StorageModel.isExamHeaderMetadataComplete(outcome.result.destinationExamId), true);
+      assert.equal(
+        StorageModel.getExamHeaderMetadata(outcome.result.destinationExamId).durationMinutes,
+        45
+      );
+      assert.equal(StorageModel.getExamHeaderMetadata('A').durationMinutes, 60);
 
       const student = StorageModel.getStudents().find(profile => profile.id !== 'STU_001');
       assert.ok(student);

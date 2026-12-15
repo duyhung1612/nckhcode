@@ -1,13 +1,115 @@
 // ============================================================================
 // CONTROLLER LAYER: EXAM CONTROLLER (ĐIỀU HÀNH KỲ ĐÁNH GIÁ TRẮC NGHIỆM)
 // ============================================================================
-import { Question, ExamAnswer, DiagnosticReport } from '../models/types';
+import {
+  AcademicResults,
+  AcademicResultsDraft,
+  Question,
+  ExamAnswer,
+  DiagnosticReport
+} from '../models/types';
 import { GapDiagnosticController } from './GapDiagnosticController';
 import { RoadmapEngineController } from './RoadmapEngineController';
 import { StorageModel } from '../models/storage';
 import { ExamTimeService } from '../services/timeTracking/examTimeService';
+import { AccessControlService } from '../services/auth/accessControlService';
 
 export class ExamController {
+  static getAcademicResultsForAttempt(studentId: string, attemptId: string) {
+    AccessControlService.assertStudentOrAdminAccess(
+      AccessControlService.getSession(),
+      studentId,
+      StorageModel.getCurrentStudentId()
+    );
+    const attempt = ExamTimeService.loadStore().attempts[attemptId];
+    if (!attempt || attempt.studentId !== studentId) {
+      throw new Error('Không tìm thấy lượt đánh giá thuộc hồ sơ hiện tại.');
+    }
+    const student = StorageModel.getStudentByIdWithAcademicResults(studentId);
+    if (!student) throw new Error('Không tìm thấy hồ sơ sinh viên hiện tại.');
+    return {
+      academicResults: student.academicResultsByAttemptId?.[attemptId] || null,
+      latestAcademicResults: student.academicResults || null,
+      draft: student.academicResultsDraftsByAttemptId?.[attemptId] || null
+    };
+  }
+
+  static saveAcademicResultsDraft(
+    studentId: string,
+    attemptId: string,
+    draft: AcademicResultsDraft
+  ): void {
+    AccessControlService.assertStudentOrAdminAccess(
+      AccessControlService.getSession(),
+      studentId,
+      StorageModel.getCurrentStudentId()
+    );
+    const attempt = ExamTimeService.loadStore().attempts[attemptId];
+    if (!attempt || attempt.studentId !== studentId) {
+      throw new Error('Không tìm thấy lượt đánh giá thuộc hồ sơ hiện tại.');
+    }
+    if (attempt.status !== 'in_progress') {
+      throw new Error('Không thể thay đổi thông tin của lượt đánh giá đã kết thúc.');
+    }
+    const student = StorageModel.getStudentByIdWithAcademicResults(studentId);
+    if (!student) throw new Error('Không tìm thấy hồ sơ sinh viên hiện tại.');
+    StorageModel.updateStudent({
+      ...student,
+      academicResultsDraftsByAttemptId: {
+        ...student.academicResultsDraftsByAttemptId,
+        [attemptId]: { ...draft }
+      }
+    });
+  }
+
+  static saveAcademicResults(
+    studentId: string,
+    attemptId: string,
+    results: AcademicResults
+  ): void {
+    AccessControlService.assertStudentOrAdminAccess(
+      AccessControlService.getSession(),
+      studentId,
+      StorageModel.getCurrentStudentId()
+    );
+    const scores = [results.javaScore, results.htmlCssScore, results.relatedCourseScore];
+    if (results.javaScore === null || results.htmlCssScore === null) {
+      throw new Error('Vui lòng nhập điểm Java và HTML/CSS.');
+    }
+    if (!results.semester.trim() || !results.academicYear.trim()) {
+      throw new Error('Vui lòng nhập học kỳ và năm học tương ứng với kết quả.');
+    }
+    if (results.relatedCourseScore !== null && !results.relatedCourseName.trim()) {
+      throw new Error('Vui lòng nhập tên môn học liên quan hoặc bỏ điểm môn đó.');
+    }
+    if (scores.some(score => score !== null && (!Number.isFinite(score) || score < 0 || score > 10))) {
+      throw new Error('Điểm môn học phải nằm trong khoảng 0–10.');
+    }
+
+    const student = StorageModel.getStudentByIdWithAcademicResults(studentId);
+    if (!student) {
+      throw new Error('Không tìm thấy hồ sơ sinh viên hiện tại.');
+    }
+    const attempt = ExamTimeService.loadStore().attempts[attemptId];
+    if (!attempt || attempt.studentId !== studentId) {
+      throw new Error('Không tìm thấy lượt đánh giá thuộc hồ sơ hiện tại.');
+    }
+    if (attempt.status !== 'in_progress') {
+      throw new Error('Không thể thay đổi thông tin của lượt đánh giá đã kết thúc.');
+    }
+    const drafts = { ...student.academicResultsDraftsByAttemptId };
+    delete drafts[attemptId];
+    StorageModel.updateStudent({
+      ...student,
+      academicResults: { ...results },
+      academicResultsByAttemptId: {
+        ...student.academicResultsByAttemptId,
+        [attemptId]: { ...results }
+      },
+      academicResultsDraftsByAttemptId: drafts
+    });
+  }
+
   /**
    * Lấy danh sách câu hỏi theo bộ đề A, B hoặc Đề Import (gồm cả câu hỏi mẫu + câu hỏi đã import)
    */

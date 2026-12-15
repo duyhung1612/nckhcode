@@ -134,12 +134,45 @@ export interface DiagnosticReport {
   totalRecommendedHours: number;
 }
 
+export interface AcademicResults {
+  javaScore: number | null;
+  htmlCssScore: number | null;
+  relatedCourseName: string;
+  relatedCourseScore: number | null;
+  semester: string;
+  academicYear: string;
+}
+
+export interface AcademicResultsDraft {
+  javaScore: string;
+  htmlCssScore: string;
+  relatedCourseName: string;
+  relatedCourseScore: string;
+  semester: string;
+  academicYear: string;
+}
+
+export interface ExamHeaderMetadata {
+  examTitle: string;
+  examCode: string;
+  departmentName: string;
+  educationLevel: string;
+  examType: string;
+  durationMinutes: number;
+}
+
 export interface CustomExamSet {
   id: string;
   name: string;
   createdAt: string;
   sourceFileName: string;
   questionCount: number;
+  examTitle?: string;
+  examCode?: string;
+  departmentName?: string;
+  educationLevel?: string;
+  examType?: string;
+  durationMinutes?: number;
 }
 
 export interface StudentProfile {
@@ -152,6 +185,9 @@ export interface StudentProfile {
   preTestReport?: DiagnosticReport;
   practicalSubmission?: PracticalSubmission;
   postTestReport?: DiagnosticReport;
+  academicResults?: AcademicResults;
+  academicResultsByAttemptId?: Record<string, AcademicResults>;
+  academicResultsDraftsByAttemptId?: Record<string, AcademicResultsDraft>;
 }
 
 export interface InterviewQuestion {

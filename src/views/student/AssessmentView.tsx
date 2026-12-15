@@ -7,7 +7,14 @@
 // ============================================================================
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Question, ExamAnswer, StudentProfile } from '../../models/types';
+import {
+  AcademicResults,
+  AcademicResultsDraft,
+  ExamHeaderMetadata,
+  Question,
+  ExamAnswer,
+  StudentProfile
+} from '../../models/types';
 import { ExamController } from '../../controllers/ExamController';
 import { GapDiagnosticController } from '../../controllers/GapDiagnosticController';
 import { RoadmapEngineController } from '../../controllers/RoadmapEngineController';
@@ -34,12 +41,78 @@ interface AssessmentViewProps {
   onExamCompleted: () => void;
 }
 
+const EMPTY_ACADEMIC_DRAFT: AcademicResultsDraft = {
+  javaScore: '',
+  htmlCssScore: '',
+  relatedCourseName: '',
+  relatedCourseScore: '',
+  semester: '',
+  academicYear: ''
+};
+
+function academicResultsToDraft(results?: AcademicResults | null): AcademicResultsDraft {
+  if (!results) return { ...EMPTY_ACADEMIC_DRAFT };
+  return {
+    javaScore: results.javaScore === null ? '' : String(results.javaScore),
+    htmlCssScore: results.htmlCssScore === null ? '' : String(results.htmlCssScore),
+    relatedCourseName: results.relatedCourseName,
+    relatedCourseScore: results.relatedCourseScore === null ? '' : String(results.relatedCourseScore),
+    semester: results.semester,
+    academicYear: results.academicYear
+  };
+}
+
+function academicDraftToResults(
+  draft: AcademicResultsDraft
+): { results?: AcademicResults; error?: string } {
+  const parseScore = (label: string, value: string): { score?: number | null; error?: string } => {
+    if (!value) return { score: null };
+    if (!/^(?:10(?:\.0*)?|[0-9](?:\.\d*)?)$/.test(value)) {
+      return { error: `${label} phải là số từ 0 đến 10.` };
+    }
+    return { score: Number(value) };
+  };
+
+  const javaScore = parseScore('Điểm Java', draft.javaScore);
+  const htmlCssScore = parseScore('Điểm HTML/CSS', draft.htmlCssScore);
+  const relatedCourseScore = parseScore('Điểm môn liên quan', draft.relatedCourseScore);
+  if (javaScore.error || htmlCssScore.error || relatedCourseScore.error) {
+    return { error: javaScore.error || htmlCssScore.error || relatedCourseScore.error };
+  }
+  if (javaScore.score === null || htmlCssScore.score === null) {
+    return { error: 'Vui lòng nhập điểm Java và HTML/CSS trong khoảng 0–10.' };
+  }
+  if (!draft.semester.trim() || !draft.academicYear.trim()) {
+    return { error: 'Vui lòng nhập học kỳ và năm học tương ứng với kết quả.' };
+  }
+  if (relatedCourseScore.score !== null && !draft.relatedCourseName.trim()) {
+    return { error: 'Vui lòng nhập tên môn học liên quan hoặc xóa điểm môn đó.' };
+  }
+
+  return {
+    results: {
+      javaScore: javaScore.score ?? null,
+      htmlCssScore: htmlCssScore.score ?? null,
+      relatedCourseName: draft.relatedCourseName.trim(),
+      relatedCourseScore: relatedCourseScore.score ?? null,
+      semester: draft.semester.trim(),
+      academicYear: draft.academicYear.trim()
+    }
+  };
+}
+
 export const AssessmentView: React.FC<AssessmentViewProps> = ({
   student,
   onExamCompleted
 }) => {
+  const customExams = StorageModel.getCustomExams();
+  const initialExamSet = ExamTimeService.getActiveExamSetForStudent(student.id);
   const [examSet, setExamSet] = useState<'A' | 'B' | string>(() =>
-    ExamTimeService.getActiveExamSetForStudent(student.id)
+    initialExamSet === 'A' ||
+    initialExamSet === 'B' ||
+    StorageModel.isExamHeaderMetadataComplete(initialExamSet)
+      ? initialExamSet
+      : 'A'
   );
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -47,8 +120,13 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   const [answers, setAnswers] = useState<ExamAnswer[]>([]);
   const [timeLeft, setTimeLeft] = useState(DEFAULT_EXAM_DURATION_SECONDS);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saved'>('idle');
-  const [confirmModal, setConfirmModal] = useState<'submit' | 'fresh' | null>(null);
+  const [confirmModal, setConfirmModal] = useState<'submit' | 'fresh' | 'academic' | null>(null);
   const [submitError, setSubmitError] = useState<string>('');
+  const [academicDraft, setAcademicDraft] = useState<AcademicResultsDraft>(() => ({
+    ...EMPTY_ACADEMIC_DRAFT
+  }));
+  const [academicMessage, setAcademicMessage] = useState('');
+  const [pendingAcademicResults, setPendingAcademicResults] = useState<AcademicResults | null>(null);
 
   const questionCardRef = useRef<HTMLDivElement | null>(null);
   const deadlineRef = useRef<number>(Date.now() + DEFAULT_EXAM_DURATION_SECONDS * 1000);
@@ -58,8 +136,6 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   const studentIdRef = useRef<string>(student.id);
   const submitLockRef = useRef<boolean>(false);
   const saveIndicatorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const customExams = StorageModel.getCustomExams();
-
   answersRef.current = answers;
   examSetRef.current = examSet;
   studentIdRef.current = student.id;
@@ -76,7 +152,16 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   // Đồng bộ lại examSet đã lưu nếu đổi sang hồ sơ sinh viên khác
   useEffect(() => {
     const savedExam = ExamTimeService.getActiveExamSetForStudent(student.id);
-    setExamSet(savedExam);
+    const allowedExam =
+      savedExam === 'A' ||
+      savedExam === 'B' ||
+      StorageModel.isExamHeaderMetadataComplete(savedExam)
+        ? savedExam
+        : 'A';
+    if (allowedExam !== savedExam) {
+      ExamTimeService.setActiveExamSetForStudent(student.id, allowedExam);
+    }
+    setExamSet(allowedExam);
   }, [student.id]);
 
   const submitTimedSafely = useCallback(
@@ -160,7 +245,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
       examId: examSet,
       examName: getExamDisplayName(examSet),
       questions: qList,
-      durationSeconds: DEFAULT_EXAM_DURATION_SECONDS,
+      durationSeconds: StorageModel.getExamHeaderMetadata(examSet).durationMinutes * 60,
       isVisible: typeof document !== 'undefined' ? !document.hidden : true
     });
 
@@ -182,6 +267,27 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
     setAnswers(session.answers);
     setTimeLeft(ExamTimeService.computeRemainingSeconds(session.deadline));
     setSaveStatus('saved');
+    try {
+      const savedAcademicData = ExamController.getAcademicResultsForAttempt(
+        student.id,
+        session.attemptId
+      );
+      setAcademicDraft(
+        savedAcademicData.draft ||
+        academicResultsToDraft(
+          savedAcademicData.academicResults || savedAcademicData.latestAcademicResults
+        )
+      );
+      setAcademicMessage(
+        savedAcademicData.draft
+          ? 'Bản nháp được khôi phục cho lượt đánh giá này.'
+          : ''
+      );
+    } catch (error) {
+      setAcademicMessage(
+        error instanceof Error ? error.message : 'Không thể khôi phục thông tin kết quả học tập.'
+      );
+    }
 
     return () => {
       if (attemptIdRef.current) {
@@ -273,6 +379,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
 
   const currentQ = questions[currentIndex];
   const currentAnswer = answers.find(a => a.questionId === currentQ?.id)?.selectedOption;
+  const examMetadata: ExamHeaderMetadata = StorageModel.getExamHeaderMetadata(examSet);
 
   // Chuyển câu hỏi (chốt câu cũ, mở & cộng dồn câu mới)
   const handleNavigateQuestion = (targetIndex: number) => {
@@ -292,7 +399,16 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   // Đổi bộ đề (tạm dừng cursor đề cũ, mở/khôi phục đề mới)
   const handleSwitchExamSet = (nextExam: string) => {
     if (nextExam === examSet) return;
+    if (
+      nextExam !== 'A' &&
+      nextExam !== 'B' &&
+      !StorageModel.isExamHeaderMetadataComplete(nextExam)
+    ) {
+      setSubmitError('Đề thi chưa được Admin cấu hình đầy đủ thông tin đầu đề.');
+      return;
+    }
     ExamTimeService.setActiveExamSetForStudent(student.id, nextExam);
+    setSubmitError('');
     setExamSet(nextExam);
   };
 
@@ -314,7 +430,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
       examId: examSet,
       examName: getExamDisplayName(examSet),
       questions: qList,
-      durationSeconds: DEFAULT_EXAM_DURATION_SECONDS,
+      durationSeconds: StorageModel.getExamHeaderMetadata(examSet).durationMinutes * 60,
       isVisible: typeof document !== 'undefined' ? !document.hidden : true,
       forceNewAttempt: true
     });
@@ -325,6 +441,103 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
     setCurrentIndex(0);
     setAnswers(session.answers);
     setTimeLeft(ExamTimeService.computeRemainingSeconds(session.deadline));
+    try {
+      const savedAcademicData = ExamController.getAcademicResultsForAttempt(
+        student.id,
+        session.attemptId
+      );
+      setAcademicDraft(
+        savedAcademicData.draft ||
+        academicResultsToDraft(
+          savedAcademicData.academicResults || savedAcademicData.latestAcademicResults
+        )
+      );
+      setAcademicMessage('');
+    } catch (error) {
+      setAcademicMessage(
+        error instanceof Error ? error.message : 'Không thể khôi phục thông tin kết quả học tập.'
+      );
+    }
+  };
+
+  const handleAcademicDraftChange = (
+    field: keyof AcademicResultsDraft,
+    value: string
+  ) => {
+    let normalizedValue = value;
+    if (field === 'javaScore' || field === 'htmlCssScore' || field === 'relatedCourseScore') {
+      normalizedValue = value.replace(',', '.');
+      if (!/^\d*\.?\d*$/.test(normalizedValue)) {
+        setAcademicMessage('Điểm số chỉ chấp nhận chữ số và dấu thập phân.');
+        return;
+      }
+      if (normalizedValue && normalizedValue !== '.' && Number(normalizedValue) > 10) {
+        setAcademicMessage('Điểm số phải nằm trong khoảng 0–10.');
+        return;
+      }
+    }
+    const nextDraft = { ...academicDraft, [field]: normalizedValue };
+    try {
+      if (!attemptId) {
+        throw new Error('Lượt đánh giá chưa sẵn sàng để lưu bản nháp.');
+      }
+      ExamController.saveAcademicResultsDraft(student.id, attemptId, nextDraft);
+      setAcademicDraft(nextDraft);
+      setAcademicMessage('Bản nháp được tự động lưu cho lượt đánh giá này.');
+    } catch (error) {
+      setAcademicMessage(
+        error instanceof Error ? error.message : 'Không thể lưu bản nháp kết quả học tập.'
+      );
+    }
+  };
+
+  const commitAcademicResults = (results: AcademicResults) => {
+    try {
+      if (!attemptId) {
+        throw new Error('Lượt đánh giá chưa sẵn sàng để lưu kết quả.');
+      }
+      ExamController.saveAcademicResults(student.id, attemptId, results);
+      setAcademicDraft(academicResultsToDraft(results));
+      setPendingAcademicResults(null);
+      setConfirmModal(null);
+      setAcademicMessage('Đã lưu kết quả học tập vào hồ sơ và lượt đánh giá hiện tại.');
+    } catch (error) {
+      setAcademicMessage(
+        error instanceof Error ? error.message : 'Không thể lưu kết quả học tập.'
+      );
+    }
+  };
+
+  const handleSaveAcademicResults = () => {
+    const parsed = academicDraftToResults(academicDraft);
+    if (!parsed.results) {
+      setAcademicMessage(parsed.error || 'Vui lòng kiểm tra thông tin điểm.');
+      return;
+    }
+    if (!attemptId) {
+      setAcademicMessage('Lượt đánh giá chưa sẵn sàng để lưu kết quả.');
+      return;
+    }
+    try {
+      const attemptData = ExamController.getAcademicResultsForAttempt(student.id, attemptId);
+      const profileResults = attemptData.latestAcademicResults;
+      const changedAttemptResults =
+        attemptData.academicResults &&
+        JSON.stringify(attemptData.academicResults) !== JSON.stringify(parsed.results);
+      const changedProfileResults =
+        profileResults &&
+        JSON.stringify(profileResults) !== JSON.stringify(parsed.results);
+      if (changedAttemptResults || changedProfileResults) {
+        setPendingAcademicResults(parsed.results);
+        setConfirmModal('academic');
+        return;
+      }
+      commitAcademicResults(parsed.results);
+    } catch (error) {
+      setAcademicMessage(
+        error instanceof Error ? error.message : 'Không thể kiểm tra kết quả đã lưu.'
+      );
+    }
   };
 
   const handleSelectOption = (key: 'A' | 'B' | 'C' | 'D') => {
@@ -444,6 +657,135 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
         </div>
       )}
 
+      <section className="academic-results-section" aria-labelledby="academic-results-title">
+        <div className="academic-results-heading">
+          <h2 id="academic-results-title">THÔNG TIN KẾT QUẢ HỌC TẬP</h2>
+          <p>
+            Thông tin này phục vụ nghiên cứu, phân tích mối liên hệ giữa kết quả học tập và năng lực Frontend.
+            Bản nháp được lưu theo lượt đánh giá để có thể khôi phục khi tải lại trang.
+          </p>
+        </div>
+        <div className="academic-results-fields">
+          <label htmlFor={`academic-java-${student.id}`}>
+            Điểm môn Java <span>(0–10)</span>
+            <input
+              id={`academic-java-${student.id}`}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={8}
+              value={academicDraft.javaScore}
+              aria-describedby="academic-score-help"
+              onChange={event => handleAcademicDraftChange('javaScore', event.target.value)}
+            />
+          </label>
+          <label htmlFor={`academic-html-${student.id}`}>
+            Điểm môn HTML/CSS <span>(0–10)</span>
+            <input
+              id={`academic-html-${student.id}`}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={8}
+              value={academicDraft.htmlCssScore}
+              aria-describedby="academic-score-help"
+              onChange={event => handleAcademicDraftChange('htmlCssScore', event.target.value)}
+            />
+          </label>
+          <label htmlFor={`academic-related-name-${student.id}`}>
+            Môn học liên quan khác
+            <input
+              id={`academic-related-name-${student.id}`}
+              type="text"
+              autoComplete="off"
+              maxLength={80}
+              value={academicDraft.relatedCourseName}
+              onChange={event => handleAcademicDraftChange('relatedCourseName', event.target.value)}
+            />
+          </label>
+          <label htmlFor={`academic-related-score-${student.id}`}>
+            Điểm môn liên quan <span>(không bắt buộc)</span>
+            <input
+              id={`academic-related-score-${student.id}`}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={8}
+              value={academicDraft.relatedCourseScore}
+              aria-describedby="academic-score-help"
+              onChange={event => handleAcademicDraftChange('relatedCourseScore', event.target.value)}
+            />
+          </label>
+          <label htmlFor={`academic-semester-${student.id}`}>
+            Học kỳ
+            <input
+              id={`academic-semester-${student.id}`}
+              type="text"
+              autoComplete="off"
+              maxLength={40}
+              required
+              value={academicDraft.semester}
+              onChange={event => handleAcademicDraftChange('semester', event.target.value)}
+            />
+          </label>
+          <label htmlFor={`academic-year-${student.id}`}>
+            Năm học
+            <input
+              id={`academic-year-${student.id}`}
+              type="text"
+              autoComplete="off"
+              maxLength={40}
+              required
+              value={academicDraft.academicYear}
+              onChange={event => handleAcademicDraftChange('academicYear', event.target.value)}
+            />
+          </label>
+        </div>
+        <p id="academic-score-help" className="academic-results-help">
+          Điểm Java và HTML/CSS phải từ 0 đến 10, có thể nhập số thập phân. Môn liên quan có thể để trống.
+        </p>
+        <div className="academic-results-save-row">
+          {academicMessage && <p role="status">{academicMessage}</p>}
+          <button type="button" className="secondary-action-btn" onClick={handleSaveAcademicResults}>
+            Lưu kết quả học tập
+          </button>
+        </div>
+      </section>
+
+      <section className="exam-paper-header" aria-label="Đầu đề bài đánh giá">
+        <table className="exam-paper-table">
+          <tbody>
+            <tr>
+              <td className="exam-paper-institution">
+                <strong className="exam-paper-school">
+                  TRƯỜNG ĐẠI HỌC TÀI CHÍNH – NGÂN HÀNG HÀ NỘI
+                </strong>
+                <strong className="exam-paper-title">
+                  {examMetadata.examTitle || getExamDisplayName(examSet)}
+                </strong>
+                <span>
+                  Số hiệu đề: <strong>{examMetadata.examCode || 'Chưa cấu hình'}</strong>
+                </span>
+                {examMetadata.departmentName && (
+                  <span>{examMetadata.departmentName}</span>
+                )}
+                {examMetadata.educationLevel && (
+                  <span>{examMetadata.educationLevel}</span>
+                )}
+              </td>
+              <td className="exam-paper-details">
+                <span>
+                  Hình thức thi: {examMetadata.examType || 'Chưa cấu hình'}
+                </span>
+                <span>
+                  Thời gian hoàn thành bài thi: {examMetadata.durationMinutes} phút
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       {/* Top Header Controls */}
       <div className="assessment-header-card spatial-card">
         <div className="exam-info">
@@ -470,7 +812,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             >
               Đề B (Hậu kiểm sinh đôi)
             </button>
-            {customExams.map(ex => (
+            {customExams.filter(ex => StorageModel.isExamHeaderMetadataComplete(ex.id)).map(ex => (
               <button
                 type="button"
                 key={ex.id}
@@ -480,11 +822,16 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                 {ex.name}
               </button>
             ))}
+            {customExams.some(ex => !StorageModel.isExamHeaderMetadataComplete(ex.id)) && (
+              <span className="exam-metadata-pending">
+                Đề import chưa được Admin cấu hình
+              </span>
+            )}
             <button
               type="button"
               className="pill-btn"
               onClick={handleStartFreshAttempt}
-              title="Bắt đầu lượt thi mới 60 phút"
+              title={`Bắt đầu lượt thi mới ${examMetadata.durationMinutes} phút`}
             >
               <RotateCcw size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />
               Lượt mới
@@ -495,7 +842,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
         {/* Đồng hồ đếm ngược 60 phút (chỉ hiển thị thời gian còn lại cho sinh viên) */}
         <div
           className={`timer-box ${timeLeft < 300 ? 'timer-urgent' : ''}`}
-          title="Thời gian làm bài còn lại (mặc định 60 phút)"
+          title={`Thời gian làm bài còn lại (tổng thời lượng ${examMetadata.durationMinutes} phút)`}
         >
           <Clock size={18} className="timer-icon" />
           <span className="timer-text">{formatTime(timeLeft)}</span>
@@ -710,17 +1057,17 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                   </button>
                 </div>
               </>
-            ) : (
+            ) : confirmModal === 'fresh' ? (
               <>
                 <div className="admin-modal-header">
                   <div>
-                    <h3>Bắt đầu lượt thi mới (60 phút)</h3>
+                    <h3>Bắt đầu lượt thi mới ({examMetadata.durationMinutes} phút)</h3>
                     <p>Tạo phiên làm bài mới cho bộ đề {getExamDisplayName(examSet)}.</p>
                   </div>
                 </div>
                 <div className="admin-auth-hint" style={{ marginBottom: 14 }}>
                   <span>
-                    Đáp án đang chọn ở lượt hiện tại sẽ được thay thế bằng lượt thi mới với đồng hồ 60:00.
+                    Đáp án đang chọn ở lượt hiện tại sẽ được thay thế bằng lượt thi mới với đồng hồ {formatTime(examMetadata.durationMinutes * 60)}.
                   </span>
                 </div>
                 <div className="admin-modal-actions">
@@ -737,6 +1084,39 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                     onClick={confirmStartFreshAttempt}
                   >
                     <RotateCcw size={15} /> Bắt đầu lượt mới
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="admin-modal-header">
+                  <div>
+                    <h3>Xác nhận cập nhật kết quả học tập</h3>
+                    <p>
+                      Hồ sơ hoặc lượt đánh giá hiện tại đã có thông tin điểm. Xác nhận sẽ cập nhật hồ sơ và bản ghi của lượt này; các lượt đánh giá trước được giữ nguyên.
+                    </p>
+                  </div>
+                </div>
+                <div className="admin-modal-actions">
+                  <button
+                    type="button"
+                    className="secondary-action-btn"
+                    onClick={() => {
+                      setConfirmModal(null);
+                      setPendingAcademicResults(null);
+                    }}
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-action-btn"
+                    disabled={!pendingAcademicResults}
+                    onClick={() => {
+                      if (pendingAcademicResults) commitAcademicResults(pendingAcademicResults);
+                    }}
+                  >
+                    Xác nhận cập nhật
                   </button>
                 </div>
               </>

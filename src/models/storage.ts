@@ -1,7 +1,13 @@
 // ============================================================================
 // MODEL LAYER: STORAGE & REPOSITORY (LOCALSTORAGE PERSISTENCE)
 // ============================================================================
-import { StudentProfile, SkillGroup, Question, CustomExamSet } from './types';
+import {
+  StudentProfile,
+  SkillGroup,
+  Question,
+  CustomExamSet,
+  ExamHeaderMetadata
+} from './types';
 import {
   BulkImportOutcome,
   DestinationExamMode,
@@ -25,7 +31,8 @@ const KEYS = {
   SYSTEM_THRESHOLD: 'fbu_nckh_system_threshold_v1', // R(s) mặc định 70
   SKILL_GROUPS: 'fbu_nckh_skill_groups_v1',
   CUSTOM_QUESTIONS: 'fbu_nckh_custom_questions_v1',
-  CUSTOM_EXAMS: 'fbu_nckh_custom_exams_v1'
+  CUSTOM_EXAMS: 'fbu_nckh_custom_exams_v1',
+  EXAM_HEADER_METADATA: 'fbu_nckh_exam_header_metadata_v1'
 };
 
 export class StorageModel {
@@ -51,7 +58,7 @@ export class StorageModel {
     return s;
   }
 
-  static getStudents(): StudentProfile[] {
+  private static getStoredStudents(): StudentProfile[] {
     const raw = localStorage.getItem(KEYS.STUDENTS);
     const initial = getInitialMockProfiles().map(s => this.sanitizeStudent(s));
 
@@ -66,7 +73,12 @@ export class StorageModel {
       const idxA = list.findIndex(s => s.id === 'STU_001');
       if (stuA) {
         if (idxA >= 0) {
-          list[idxA] = stuA;
+          list[idxA] = {
+            ...stuA,
+            academicResults: list[idxA].academicResults,
+            academicResultsByAttemptId: list[idxA].academicResultsByAttemptId,
+            academicResultsDraftsByAttemptId: list[idxA].academicResultsDraftsByAttemptId
+          };
         } else {
           list.unshift(stuA);
         }
@@ -80,12 +92,22 @@ export class StorageModel {
     }
   }
 
+  static getStudents(): StudentProfile[] {
+    return this.getStoredStudents().map(student => {
+      const safeStudent = { ...student };
+      delete safeStudent.academicResults;
+      delete safeStudent.academicResultsByAttemptId;
+      delete safeStudent.academicResultsDraftsByAttemptId;
+      return safeStudent;
+    });
+  }
+
   // Khôi phục một hồ sơ mẫu về trạng thái gốc chuẩn NCKH (Bảng 6 đề cương)
   static resetStudentToInitial(studentId: string = 'STU_001'): StudentProfile {
     const initialProfiles = getInitialMockProfiles().map(s => this.sanitizeStudent(s));
     const target = initialProfiles.find(s => s.id === studentId) || initialProfiles[0];
     
-    const students = this.getStudents();
+    const students = this.getStoredStudents();
     const idx = students.findIndex(s => s.id === target.id);
     if (idx >= 0) {
       students[idx] = target;
@@ -111,11 +133,23 @@ export class StorageModel {
     return this.getStudents().find(s => s.id === id);
   }
 
+  static getStudentByIdWithAcademicResults(id: string): StudentProfile | undefined {
+    return this.getStoredStudents().find(student => student.id === id);
+  }
+
   static updateStudent(student: StudentProfile): void {
-    const students = this.getStudents();
+    const students = this.getStoredStudents();
     const index = students.findIndex(s => s.id === student.id);
     if (index >= 0) {
-      students[index] = student;
+      const existing = students[index];
+      students[index] = {
+        ...student,
+        academicResults: student.academicResults ?? existing.academicResults,
+        academicResultsByAttemptId:
+          student.academicResultsByAttemptId ?? existing.academicResultsByAttemptId,
+        academicResultsDraftsByAttemptId:
+          student.academicResultsDraftsByAttemptId ?? existing.academicResultsDraftsByAttemptId
+      };
     } else {
       students.push(student);
     }
@@ -188,6 +222,124 @@ export class StorageModel {
     } catch {
       return [];
     }
+  }
+
+  static getExamHeaderMetadata(examId: string): ExamHeaderMetadata {
+    const exam = this.getCustomExams().find(item => item.id === examId);
+    if (exam) {
+      return {
+        examTitle: exam.examTitle || exam.name,
+        examCode: exam.examCode || '',
+        departmentName: exam.departmentName || '',
+        educationLevel: exam.educationLevel || '',
+        examType: exam.examType || '',
+        durationMinutes: exam.durationMinutes || 60
+      };
+    }
+
+    const defaults: Record<string, ExamHeaderMetadata> = {
+      A: {
+        examTitle: 'Đề A (Tiền kiểm)',
+        examCode: 'A',
+        departmentName: '',
+        educationLevel: '',
+        examType: '',
+        durationMinutes: 60
+      },
+      B: {
+        examTitle: 'Đề B (Hậu kiểm sinh đôi)',
+        examCode: 'B',
+        departmentName: '',
+        educationLevel: '',
+        examType: '',
+        durationMinutes: 60
+      }
+    };
+    const stored = localStorage.getItem(KEYS.EXAM_HEADER_METADATA);
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as Record<string, Partial<ExamHeaderMetadata>>;
+        if (parsed[examId]) {
+          return { ...defaults[examId], ...parsed[examId] };
+        }
+      } catch {
+        // Ignore invalid optional metadata and use the built-in defaults.
+      }
+    }
+    return defaults[examId] || {
+      examTitle: examId,
+      examCode: '',
+      departmentName: '',
+      educationLevel: '',
+      examType: '',
+      durationMinutes: 60
+    };
+  }
+
+  static isExamHeaderMetadataComplete(examId: string): boolean {
+    const metadata = this.getExamHeaderMetadata(examId);
+    return Boolean(
+      metadata.examTitle.trim() &&
+      metadata.examCode.trim() &&
+      metadata.departmentName.trim() &&
+      metadata.educationLevel.trim() &&
+      metadata.examType.trim() &&
+      Number.isInteger(metadata.durationMinutes) &&
+      metadata.durationMinutes > 0 &&
+      metadata.durationMinutes <= 600
+    );
+  }
+
+  static saveExamHeaderMetadata(examId: string, metadata: ExamHeaderMetadata): void {
+    const normalized: ExamHeaderMetadata = {
+      examTitle: metadata.examTitle.trim(),
+      examCode: metadata.examCode.trim(),
+      departmentName: metadata.departmentName.trim(),
+      educationLevel: metadata.educationLevel.trim(),
+      examType: metadata.examType.trim(),
+      durationMinutes: metadata.durationMinutes
+    };
+    if (
+      !normalized.examTitle ||
+      !normalized.examCode ||
+      !normalized.departmentName ||
+      !normalized.educationLevel ||
+      !normalized.examType ||
+      !Number.isInteger(normalized.durationMinutes) ||
+      normalized.durationMinutes < 1 ||
+      normalized.durationMinutes > 600
+    ) {
+      throw new Error('Vui lòng nhập đầy đủ thông tin đề thi và thời lượng là số nguyên dương.');
+    }
+
+    if (examId === 'A' || examId === 'B') {
+      const raw = localStorage.getItem(KEYS.EXAM_HEADER_METADATA);
+      let existing: Record<string, Partial<ExamHeaderMetadata>> = {};
+      if (raw) {
+        try {
+          existing = JSON.parse(raw) as Record<string, Partial<ExamHeaderMetadata>>;
+        } catch {
+          existing = {};
+        }
+      }
+      localStorage.setItem(
+        KEYS.EXAM_HEADER_METADATA,
+        JSON.stringify({ ...existing, [examId]: normalized })
+      );
+      return;
+    }
+
+    const exams = this.getCustomExams();
+    const index = exams.findIndex(exam => exam.id === examId);
+    if (index < 0) {
+      throw new Error('Không tìm thấy đề thi cần cập nhật.');
+    }
+    exams[index] = {
+      ...exams[index],
+      ...normalized,
+      name: normalized.examTitle
+    };
+    localStorage.setItem(KEYS.CUSTOM_EXAMS, JSON.stringify(exams));
   }
 
   static getAllQuestions(): Question[] {
@@ -276,6 +428,7 @@ export class StorageModel {
       destinationMode: DestinationExamMode;
       customExamName?: string;
       sourceFileName: string;
+      examMetadata?: ExamHeaderMetadata;
       simulateFailure?: boolean;
     }
   ): BulkImportOutcome {
@@ -391,7 +544,8 @@ export class StorageModel {
           name: destinationLabel,
           createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
           sourceFileName: options.sourceFileName,
-          questionCount: mappedQuestions.length
+          questionCount: mappedQuestions.length,
+          ...options.examMetadata
         };
         localStorage.setItem(KEYS.CUSTOM_EXAMS, JSON.stringify([...prevExams, newExam]));
       }

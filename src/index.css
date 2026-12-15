@@ -4756,3 +4756,260 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+.academic-results-section,
+.exam-config-section {
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.academic-results-heading h2 {
+  margin: 0 0 6px;
+  color: var(--text-main);
+  font-size: 15px;
+  letter-spacing: 0.035em;
+}
+
+.academic-results-heading p,
+.academic-results-help,
+.academic-results-save-row p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.academic-results-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.academic-results-fields label,
+.exam-metadata-fields label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.academic-results-fields label span {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.academic-results-fields input,
+.exam-metadata-fields input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+}
+
+.academic-results-fields input:focus,
+.exam-metadata-fields input:focus {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.academic-results-help {
+  margin-top: 10px;
+}
+
+.academic-results-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.academic-results-save-row p {
+  overflow-wrap: anywhere;
+}
+
+.exam-paper-header {
+  padding: 20px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #111827;
+  font-family: "Times New Roman", Times, serif;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.exam-paper-table {
+  width: 100%;
+  border: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.exam-paper-table td {
+  width: 50%;
+  padding: 4px 14px;
+  border: 0;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.exam-paper-institution {
+  text-align: center;
+}
+
+.exam-paper-institution span,
+.exam-paper-details span {
+  display: block;
+}
+
+.exam-paper-school,
+.exam-paper-title {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 16px;
+}
+
+.exam-paper-details {
+  text-align: left;
+  font-size: 15px;
+}
+
+.exam-metadata-pending {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.exam-config-section h3 {
+  margin: 0 0 6px;
+  color: var(--text-main);
+}
+
+.exam-config-section > .admin-desc {
+  margin: 0 0 12px;
+}
+
+.exam-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.exam-config-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.exam-config-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metadata-ready,
+.metadata-incomplete {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.metadata-ready {
+  color: var(--color-success-text);
+}
+
+.metadata-incomplete {
+  color: var(--color-warning-text);
+}
+
+.exam-metadata-editor {
+  margin-top: 10px;
+}
+
+.exam-metadata-editor summary {
+  width: fit-content;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.exam-metadata-editor form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.exam-metadata-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .academic-results-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exam-config-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .exam-paper-table,
+  .exam-paper-table tbody,
+  .exam-paper-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .exam-paper-table td {
+    display: block;
+    width: 100%;
+    padding: 8px 2px;
+  }
+
+  .exam-paper-details {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .academic-results-section,
+  .exam-config-section,
+  .exam-paper-header {
+    padding: 14px;
+  }
+
+  .academic-results-fields,
+  .exam-metadata-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-results-save-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .academic-results-save-row button {
+    width: 100%;
+  }
+
+  .exam-paper-school,
+  .exam-paper-title {
+    font-size: 15px;
+  }
+
+  .exam-paper-details {
+    font-size: 14px;
+  }
+}
+

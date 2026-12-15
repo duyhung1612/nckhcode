@@ -343,6 +343,90 @@ try {
     assert.equal(detailB.attempt.examId, 'B');
   });
 
+  runTest('Academic results drafts restore per attempt, commit to profile, and reject cross-student access', () => {
+    const [student, otherStudent] = StorageModel.getStudents();
+    StorageModel.setCurrentStudentId(student.id);
+    AccessControlService.switchToStudent();
+    const attempt = ExamTimeService.startOrResumeAttempt({
+      student,
+      examId: 'A',
+      examName: 'Đề A',
+      questions: ExamController.getQuestionsForExam('A'),
+      nowMs: 1_700_000_000_000
+    });
+    const draft = {
+      javaScore: '8.5',
+      htmlCssScore: '9',
+      relatedCourseName: 'Lập trình Web',
+      relatedCourseScore: '8',
+      semester: '1',
+      academicYear: '2025–2026'
+    };
+
+    ExamController.saveAcademicResultsDraft(student.id, attempt.attemptId, draft);
+    assert.deepEqual(
+      ExamController.getAcademicResultsForAttempt(student.id, attempt.attemptId).draft,
+      draft
+    );
+    assert.throws(
+      () => ExamController.getAcademicResultsForAttempt(otherStudent.id, attempt.attemptId),
+      UnauthorizedAccessError
+    );
+
+    const results = {
+      javaScore: 8.5,
+      htmlCssScore: 9,
+      relatedCourseName: 'Lập trình Web',
+      relatedCourseScore: 8,
+      semester: '1',
+      academicYear: '2025–2026'
+    };
+    assert.throws(
+      () => ExamController.saveAcademicResults(student.id, attempt.attemptId, {
+        ...results,
+        javaScore: 10.1
+      }),
+      /0–10/
+    );
+    assert.throws(
+      () => ExamController.saveAcademicResults(student.id, attempt.attemptId, {
+        ...results,
+        academicYear: ''
+      }),
+      /học kỳ và năm học/
+    );
+    ExamController.saveAcademicResults(student.id, attempt.attemptId, results);
+
+    assert.equal('academicResults' in StorageModel.getStudentById(student.id), false);
+    assert.deepEqual(
+      StorageModel.getStudentByIdWithAcademicResults(student.id).academicResults,
+      results
+    );
+    assert.deepEqual(
+      ExamController.getAcademicResultsForAttempt(student.id, attempt.attemptId).academicResults,
+      results
+    );
+
+    const nextAttempt = ExamTimeService.startOrResumeAttempt({
+      student,
+      examId: 'A',
+      examName: 'Đề A',
+      questions: ExamController.getQuestionsForExam('A'),
+      nowMs: 1_700_000_060_000,
+      forceNewAttempt: true
+    });
+    const nextResults = { ...results, javaScore: 7.5 };
+    ExamController.saveAcademicResults(student.id, nextAttempt.attemptId, nextResults);
+    assert.deepEqual(
+      ExamController.getAcademicResultsForAttempt(student.id, attempt.attemptId).academicResults,
+      results
+    );
+    assert.deepEqual(
+      ExamController.getAcademicResultsForAttempt(student.id, nextAttempt.attemptId).academicResults,
+      nextResults
+    );
+  });
+
   console.log('\n=== RBAC SECURITY, ADMIN FILTERS, ANALYTICS & EXPORT TESTS ===');
 
   runTest('Scenarios 19 & 20: Student blocked from Dashboard route, Admin APIs, other student data & stripped DTO', () => {

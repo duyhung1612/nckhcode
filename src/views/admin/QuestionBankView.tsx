@@ -4,9 +4,10 @@
 // ============================================================================
 import React, { useState, useMemo } from 'react';
 import { StorageModel } from '../../models/storage';
-import { Question } from '../../models/types';
+import { ExamHeaderMetadata, Question } from '../../models/types';
 import { CheckCircle2, ArrowRightLeft, X, Upload, Eye, Trash2 } from 'lucide-react';
 import { ExamImportModal } from './ExamImportModal';
+import { ExamMetadataFields } from './ExamMetadataFields';
 
 export const QuestionBankView: React.FC = () => {
   const [selectedExam, setSelectedExam] = useState<string>('ALL');
@@ -129,7 +130,24 @@ export const QuestionBankView: React.FC = () => {
         }}
       />
 
-      <section className="spatial-card" aria-labelledby="imported-exams-heading" style={{ padding: '18px' }}>
+      <section className="spatial-card exam-config-section" aria-labelledby="default-exams-heading">
+        <h3 id="default-exams-heading">Thông tin đầu đề mặc định</h3>
+        <p className="admin-desc">
+          Các thông tin chưa được xác nhận sẽ không tự điền tên bộ môn hoặc hệ đào tạo.
+        </p>
+        <div className="exam-config-grid">
+          {(['A', 'B'] as const).map(examId => (
+            <ExamMetadataEditor
+              key={examId}
+              examId={examId}
+              label={`Đề ${examId}`}
+              onSaved={refreshBankData}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="spatial-card exam-config-section" aria-labelledby="imported-exams-heading">
         <h3 id="imported-exams-heading" style={{ marginBottom: '12px' }}>Quản lý đề đã import</h3>
         {deleteError && <p className="admin-auth-error" role="alert">{deleteError}</p>}
         {customExams.length === 0 ? (
@@ -142,38 +160,43 @@ export const QuestionBankView: React.FC = () => {
                 <div
                   key={exam.id}
                   className="card-panel"
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '16px',
-                    flexWrap: 'wrap',
-                    padding: '12px 16px'
-                  }}
+                  style={{ padding: '12px 16px' }}
                 >
-                  <div>
-                    <strong>{exam.name}</strong>
-                    <div className="admin-desc" style={{ marginTop: '4px' }}>
-                      Mã đề: <code>{exam.id}</code> · {questionCount} câu · Ngày import: {exam.createdAt}
+                  <div className="exam-config-summary">
+                    <div>
+                      <strong>{exam.name}</strong>
+                      <div className="admin-desc" style={{ marginTop: '4px' }}>
+                        Mã nội bộ: <code>{exam.id}</code> · {questionCount} câu · Ngày import: {exam.createdAt}
+                      </div>
+                      <div className="admin-desc">Tệp nguồn: {exam.sourceFileName}</div>
                     </div>
-                    <div className="admin-desc">Tệp nguồn: {exam.sourceFileName}</div>
+                    <span className={StorageModel.isExamHeaderMetadataComplete(exam.id) ? 'metadata-ready' : 'metadata-incomplete'}>
+                      {StorageModel.isExamHeaderMetadataComplete(exam.id)
+                        ? 'Đã cấu hình đầu đề'
+                        : 'Cần cấu hình trước khi sử dụng'}
+                    </span>
+                    <div className="exam-config-actions">
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        onClick={() => setSelectedExam(exam.id)}
+                      >
+                        <Eye size={13} /> Xem câu hỏi
+                      </button>
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        onClick={() => handleDeleteExam(exam.id, exam.name)}
+                      >
+                        <Trash2 size={13} /> Xóa đề
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      onClick={() => setSelectedExam(exam.id)}
-                    >
-                      <Eye size={13} /> Xem câu hỏi
-                    </button>
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      onClick={() => handleDeleteExam(exam.id, exam.name)}
-                    >
-                      <Trash2 size={13} /> Xóa đề
-                    </button>
-                  </div>
+                  <ExamMetadataEditor
+                    examId={exam.id}
+                    label={`Cấu hình đầu đề ${exam.name}`}
+                    onSaved={refreshBankData}
+                  />
                 </div>
               );
             })}
@@ -392,5 +415,43 @@ export const QuestionBankView: React.FC = () => {
         </div>
       </div>
     </div>
+  );
+};
+
+const ExamMetadataEditor: React.FC<{
+  examId: string;
+  label: string;
+  onSaved: () => void;
+}> = ({ examId, label, onSaved }) => {
+  const [metadata, setMetadata] = useState<ExamHeaderMetadata>(() =>
+    StorageModel.getExamHeaderMetadata(examId)
+  );
+  const [message, setMessage] = useState('');
+
+  const handleSave = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      StorageModel.saveExamHeaderMetadata(examId, metadata);
+      setMetadata(StorageModel.getExamHeaderMetadata(examId));
+      setMessage('Đã lưu thông tin đầu đề.');
+      onSaved();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Không thể lưu thông tin đầu đề.');
+    }
+  };
+
+  return (
+    <details className="exam-metadata-editor">
+      <summary>{label}</summary>
+      <form onSubmit={handleSave}>
+        <ExamMetadataFields
+          metadata={metadata}
+          idPrefix={`metadata-${examId}`}
+          onChange={setMetadata}
+        />
+        {message && <p className="admin-desc" role="status">{message}</p>}
+        <button type="submit" className="primary-action-btn">Lưu thông tin đề</button>
+      </form>
+    </details>
   );
 };
