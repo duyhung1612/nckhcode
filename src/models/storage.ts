@@ -243,7 +243,7 @@ export class StorageModel {
         examCode: 'A',
         departmentName: '',
         educationLevel: '',
-        examType: '',
+        examType: 'Trắc nghiệm trực tuyến',
         durationMinutes: 60
       },
       B: {
@@ -251,7 +251,7 @@ export class StorageModel {
         examCode: 'B',
         departmentName: '',
         educationLevel: '',
-        examType: '',
+        examType: 'Trắc nghiệm trực tuyến',
         durationMinutes: 60
       }
     };

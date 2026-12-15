@@ -667,7 +667,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
         </div>
         <div className="academic-results-fields">
           <label htmlFor={`academic-java-${student.id}`}>
-            Điểm môn Java <span>(0–10)</span>
+            <span className="academic-field-title">Điểm môn Java <small>(0–10)</small></span>
             <input
               id={`academic-java-${student.id}`}
               type="text"
@@ -680,7 +680,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             />
           </label>
           <label htmlFor={`academic-html-${student.id}`}>
-            Điểm môn HTML/CSS <span>(0–10)</span>
+            <span className="academic-field-title">Điểm môn HTML/CSS <small>(0–10)</small></span>
             <input
               id={`academic-html-${student.id}`}
               type="text"
@@ -693,7 +693,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             />
           </label>
           <label htmlFor={`academic-related-name-${student.id}`}>
-            Môn học liên quan khác
+            <span className="academic-field-title">Môn học liên quan khác</span>
             <input
               id={`academic-related-name-${student.id}`}
               type="text"
@@ -704,7 +704,9 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             />
           </label>
           <label htmlFor={`academic-related-score-${student.id}`}>
-            Điểm môn liên quan <span>(không bắt buộc)</span>
+            <span className="academic-field-title">
+              Điểm môn liên quan <small>(không bắt buộc)</small>
+            </span>
             <input
               id={`academic-related-score-${student.id}`}
               type="text"
@@ -717,7 +719,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             />
           </label>
           <label htmlFor={`academic-semester-${student.id}`}>
-            Học kỳ
+            <span className="academic-field-title">Học kỳ</span>
             <input
               id={`academic-semester-${student.id}`}
               type="text"
@@ -729,7 +731,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             />
           </label>
           <label htmlFor={`academic-year-${student.id}`}>
-            Năm học
+            <span className="academic-field-title">Năm học</span>
             <input
               id={`academic-year-${student.id}`}
               type="text"
